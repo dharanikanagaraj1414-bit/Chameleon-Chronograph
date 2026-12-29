@@ -1,0 +1,375 @@
+(() => {
+  const canvas = document.querySelector("#game-canvas");
+  const context = canvas?.getContext("2d");
+  const shardCounter = document.querySelector("#shard-count");
+  const timeCounter = document.querySelector("#game-time");
+
+  if (!canvas || !context || !shardCounter || !timeCounter) {
+    throw new Error("The game canvas or HUD could not be initialized.");
+  }
+
+  const keys = new Set();
+  const player = { x: 0, y: 0, facing: 1, speed: 245 };
+  const shards = [];
+  const particles = [];
+  let width = 0;
+  let height = 0;
+  let collected = 0;
+  let elapsed = 0;
+  let lastFrame = 0;
+
+  const leafClusters = [
+    { x: 0.02, y: 0.36, scale: 1.1, flip: 1 },
+    { x: 0.12, y: 0.18, scale: 0.72, flip: -1 },
+    { x: 0.26, y: 0.31, scale: 0.65, flip: 1 },
+    { x: 0.44, y: 0.22, scale: 0.58, flip: -1 },
+    { x: 0.62, y: 0.3, scale: 0.74, flip: 1 },
+    { x: 0.83, y: 0.18, scale: 0.86, flip: -1 },
+    { x: 0.98, y: 0.35, scale: 1.12, flip: -1 },
+    { x: 0.18, y: 0.78, scale: 0.72, flip: 1 },
+    { x: 0.42, y: 0.87, scale: 0.65, flip: -1 },
+    { x: 0.76, y: 0.82, scale: 0.82, flip: 1 },
+  ];
+
+  function resizeCanvas() {
+    const bounds = canvas.getBoundingClientRect();
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    width = bounds.width;
+    height = bounds.height;
+    canvas.width = Math.round(width * pixelRatio);
+    canvas.height = Math.round(height * pixelRatio);
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+
+    if (player.x === 0 && player.y === 0) {
+      player.x = width * 0.5;
+      player.y = height * 0.62;
+      for (let index = 0; index < 3; index += 1) {
+        shards.push(createShard());
+      }
+    } else {
+      player.x = Math.min(Math.max(player.x, 28), width - 28);
+      player.y = Math.min(Math.max(player.y, 90), height - 34);
+    }
+  }
+
+  function createShard() {
+    return {
+      x: width * (0.17 + Math.random() * 0.66),
+      y: height * (0.32 + Math.random() * 0.49),
+      phase: Math.random() * Math.PI * 2,
+    };
+  }
+
+  function drawLeaf(x, y, scale, flip, color, angle) {
+    context.save();
+    context.translate(x, y);
+    context.rotate(angle);
+    context.scale(flip * scale, scale);
+    context.fillStyle = color;
+    context.beginPath();
+    context.moveTo(0, 0);
+    context.quadraticCurveTo(22, -30, 66, -4);
+    context.quadraticCurveTo(42, 18, 0, 0);
+    context.fill();
+    context.strokeStyle = "rgba(199, 224, 142, 0.14)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(4, -1);
+    context.quadraticCurveTo(29, -5, 58, -5);
+    context.stroke();
+    context.restore();
+  }
+
+  function drawJungle(time) {
+    const sky = context.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, "#173d3a");
+    sky.addColorStop(0.55, "#39704f");
+    sky.addColorStop(1, "#173e32");
+    context.fillStyle = sky;
+    context.fillRect(0, 0, width, height);
+
+    const light = context.createRadialGradient(width * 0.52, height * 0.16, 5, width * 0.52, height * 0.2, height * 0.78);
+    light.addColorStop(0, "rgba(211, 237, 136, 0.2)");
+    light.addColorStop(1, "rgba(211, 237, 136, 0)");
+    context.fillStyle = light;
+    context.fillRect(0, 0, width, height);
+
+    context.fillStyle = "rgba(15, 48, 43, 0.48)";
+    for (let index = 0; index < 8; index += 1) {
+      const x = (index / 7) * width;
+      const trunkWidth = width * 0.035;
+      context.fillRect(x - trunkWidth / 2, height * 0.12, trunkWidth, height * 0.73);
+      context.beginPath();
+      context.ellipse(x, height * 0.16, width * 0.09, height * 0.11, 0, 0, Math.PI * 2);
+      context.fill();
+    }
+
+    context.fillStyle = "rgba(23, 67, 47, 0.75)";
+    context.beginPath();
+    context.moveTo(0, height * 0.66);
+    context.quadraticCurveTo(width * 0.2, height * 0.47, width * 0.38, height * 0.68);
+    context.quadraticCurveTo(width * 0.63, height * 0.45, width, height * 0.68);
+    context.lineTo(width, height);
+    context.lineTo(0, height);
+    context.closePath();
+    context.fill();
+
+    const floor = context.createLinearGradient(0, height * 0.65, 0, height);
+    floor.addColorStop(0, "rgba(70, 111, 58, 0.5)");
+    floor.addColorStop(1, "rgba(17, 54, 41, 0.92)");
+    context.fillStyle = floor;
+    context.fillRect(0, height * 0.65, width, height * 0.35);
+
+    context.save();
+    context.globalAlpha = 0.16;
+    context.strokeStyle = "#d4eb9d";
+    context.lineWidth = 2;
+    for (let index = 0; index < 5; index += 1) {
+      const x = width * (0.12 + index * 0.19);
+      context.beginPath();
+      context.moveTo(x, 0);
+      context.lineTo(x + Math.sin(time * 0.2 + index) * 32, height * 0.73);
+      context.stroke();
+    }
+    context.restore();
+
+    for (const leaf of leafClusters) {
+      const sway = Math.sin(time * 0.75 + leaf.x * 11) * 0.035;
+      const x = leaf.x * width;
+      const y = leaf.y * height;
+      drawLeaf(x, y, leaf.scale, leaf.flip, "#245b3e", sway - 0.18);
+      drawLeaf(x + 14 * leaf.flip, y + 10, leaf.scale * 0.75, -leaf.flip, "#367449", sway + 0.15);
+      drawLeaf(x + 5, y + 23, leaf.scale * 0.63, leaf.flip, "#4a8750", sway + 0.42);
+    }
+
+    context.strokeStyle = "rgba(128, 178, 104, 0.48)";
+    context.lineWidth = 2;
+    for (let index = 0; index < 4; index += 1) {
+      const startX = width * (0.09 + index * 0.27);
+      context.beginPath();
+      context.moveTo(startX, 0);
+      context.bezierCurveTo(startX + 30, height * 0.18, startX - 18, height * 0.25, startX + 8, height * 0.39);
+      context.stroke();
+      context.beginPath();
+      context.ellipse(startX + 5, height * 0.35, 7, 3, 0.3, 0, Math.PI * 2);
+      context.stroke();
+    }
+
+    context.fillStyle = "rgba(225, 238, 165, 0.58)";
+    for (let index = 0; index < 18; index += 1) {
+      const x = (index * 127 + 41) % width;
+      const y = (index * 83 + 70) % (height * 0.78);
+      const drift = Math.sin(time * 0.6 + index) * 3;
+      context.globalAlpha = 0.35 + (Math.sin(time + index * 2) + 1) * 0.2;
+      context.beginPath();
+      context.arc(x + drift, y, index % 3 === 0 ? 2 : 1.2, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.globalAlpha = 1;
+  }
+
+  function drawShard(shard, time) {
+    const bob = Math.sin(time * 2.4 + shard.phase) * 5;
+    const x = shard.x;
+    const y = shard.y + bob;
+    context.save();
+    context.translate(x, y);
+    context.rotate(time * 0.65 + shard.phase);
+    context.shadowColor = "#eaff9b";
+    context.shadowBlur = 20;
+    context.fillStyle = "#eaff9b";
+    context.beginPath();
+    context.moveTo(0, -11);
+    context.lineTo(8, 0);
+    context.lineTo(0, 11);
+    context.lineTo(-8, 0);
+    context.closePath();
+    context.fill();
+    context.shadowBlur = 0;
+    context.fillStyle = "rgba(255, 255, 226, 0.85)";
+    context.beginPath();
+    context.moveTo(0, -6);
+    context.lineTo(3, 0);
+    context.lineTo(0, 6);
+    context.lineTo(-3, 0);
+    context.closePath();
+    context.fill();
+    context.restore();
+  }
+
+  function drawChameleon(time) {
+    const blink = Math.sin(time * 0.8 + 1) > 0.985;
+    context.save();
+    context.translate(player.x, player.y);
+    context.scale(player.facing, 1);
+    context.globalAlpha = 0.2;
+    context.fillStyle = "#102a27";
+    context.beginPath();
+    context.ellipse(0, 24, 31, 7, 0, 0, Math.PI * 2);
+    context.fill();
+    context.globalAlpha = 1;
+
+    context.strokeStyle = "#8bc763";
+    context.lineWidth = 8;
+    context.lineCap = "round";
+    context.beginPath();
+    context.moveTo(-20, 2);
+    context.bezierCurveTo(-43, -9, -43, 19, -25, 16);
+    context.bezierCurveTo(-12, 14, -24, 2, -32, 8);
+    context.stroke();
+
+    context.fillStyle = "#87c95f";
+    context.beginPath();
+    context.ellipse(0, 3, 27, 17, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#a8db71";
+    context.beginPath();
+    context.ellipse(2, 10, 17, 8, 0, 0, Math.PI * 2);
+    context.fill();
+
+    context.fillStyle = "#87c95f";
+    context.beginPath();
+    context.ellipse(18, -9, 15, 13, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#c9ec83";
+    context.beginPath();
+    context.ellipse(23, -15, 8, blink ? 2 : 8, 0, 0, Math.PI * 2);
+    context.fill();
+    if (!blink) {
+      context.fillStyle = "#213b2d";
+      context.beginPath();
+      context.arc(25, -15, 3.2, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = "#f3f4dc";
+      context.beginPath();
+      context.arc(26, -16, 1.1, 0, Math.PI * 2);
+      context.fill();
+    }
+
+    context.fillStyle = "#75b653";
+    for (const foot of [[-13, 14], [12, 14]]) {
+      context.beginPath();
+      context.ellipse(foot[0], foot[1], 8, 4, 0, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.fillStyle = "rgba(46, 103, 55, 0.55)";
+    for (const spot of [[-10, -1], [1, -7], [5, 4], [-3, 7]]) {
+      context.beginPath();
+      context.arc(spot[0], spot[1], 2.1, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
+  }
+
+  function burst(x, y) {
+    for (let index = 0; index < 10; index += 1) {
+      const angle = (Math.PI * 2 * index) / 10;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * (35 + Math.random() * 45),
+        vy: Math.sin(angle) * (35 + Math.random() * 45),
+        life: 0.55,
+      });
+    }
+  }
+
+  function drawParticles(delta) {
+    for (let index = particles.length - 1; index >= 0; index -= 1) {
+      const particle = particles[index];
+      particle.life -= delta;
+      particle.x += particle.vx * delta;
+      particle.y += particle.vy * delta;
+      if (particle.life <= 0) {
+        particles.splice(index, 1);
+        continue;
+      }
+      context.globalAlpha = Math.min(particle.life * 2, 1);
+      context.fillStyle = "#eaff9b";
+      context.beginPath();
+      context.arc(particle.x, particle.y, 2.2, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.globalAlpha = 1;
+  }
+
+  function update(delta) {
+    let horizontal = 0;
+    let vertical = 0;
+    if (keys.has("ArrowLeft") || keys.has("a")) horizontal -= 1;
+    if (keys.has("ArrowRight") || keys.has("d")) horizontal += 1;
+    if (keys.has("ArrowUp") || keys.has("w")) vertical -= 1;
+    if (keys.has("ArrowDown") || keys.has("s")) vertical += 1;
+
+    if (horizontal !== 0 || vertical !== 0) {
+      const magnitude = Math.hypot(horizontal, vertical);
+      player.x += (horizontal / magnitude) * player.speed * delta;
+      player.y += (vertical / magnitude) * player.speed * delta;
+      if (horizontal !== 0) player.facing = Math.sign(horizontal);
+    }
+
+    player.x = Math.min(Math.max(player.x, 30), width - 30);
+    player.y = Math.min(Math.max(player.y, 92), height - 32);
+
+    for (let index = shards.length - 1; index >= 0; index -= 1) {
+      const shard = shards[index];
+      if (Math.hypot(player.x - shard.x, player.y - shard.y) < 34) {
+        burst(shard.x, shard.y);
+        shards.splice(index, 1, createShard());
+        collected += 1;
+        shardCounter.textContent = String(collected).padStart(2, "0");
+      }
+    }
+    elapsed += delta;
+    const totalSeconds = Math.floor(elapsed);
+    timeCounter.textContent = `${String(Math.floor(totalSeconds / 60)).padStart(2, "0")}:${String(totalSeconds % 60).padStart(2, "0")}`;
+  }
+
+  function frame(timestamp) {
+    const delta = Math.min((timestamp - (lastFrame || timestamp)) / 1000, 0.04);
+    lastFrame = timestamp;
+    update(delta);
+    drawJungle(elapsed);
+    for (const shard of shards) drawShard(shard, elapsed);
+    drawChameleon(elapsed);
+    drawParticles(delta);
+    window.requestAnimationFrame(frame);
+  }
+
+  window.addEventListener("keydown", (event) => {
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(key)) {
+      event.preventDefault();
+    }
+    keys.add(key);
+  });
+
+  window.addEventListener("keyup", (event) => {
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    keys.delete(key);
+  });
+
+  window.addEventListener("blur", () => keys.clear());
+  document.querySelectorAll("[data-direction]").forEach((button) => {
+    const directionKeys = {
+      up: "ArrowUp",
+      down: "ArrowDown",
+      left: "ArrowLeft",
+      right: "ArrowRight",
+    };
+    const key = directionKeys[button.dataset.direction];
+    button.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      keys.add(key);
+    });
+    const release = () => keys.delete(key);
+    button.addEventListener("pointerup", release);
+    button.addEventListener("pointercancel", release);
+    button.addEventListener("lostpointercapture", release);
+  });
+
+  window.addEventListener("resize", resizeCanvas);
+  resizeCanvas();
+  window.requestAnimationFrame(frame);
+})();
