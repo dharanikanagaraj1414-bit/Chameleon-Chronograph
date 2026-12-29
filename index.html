@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#102a27">
+    <title>Chameleon Chronograph</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="main.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="game-header">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <div>
+            <p class="eyebrow">A tiny jungle adventure</p>
+            <h1>Chameleon <span>Chronograph</span></h1>
+          </div>
+        </div>
+        <div class="stats" aria-live="polite">
+          <div class="stat">
+            <span class="stat-label">CHRONOSHARDS</span>
+            <span class="stat-value" id="shard-count">00</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">JUNGLE TIME</span>
+            <span class="stat-value" id="game-time">00:00</span>
+          </div>
+        </div>
+      </header>
+
+      <section class="game-frame" aria-label="Game area">
+        <canvas id="game-canvas" aria-label="Jungle game. Move the chameleon and collect glowing chronoshards.">
+          Your browser does not support HTML canvas.
+        </canvas>
+        <div class="canvas-badge" aria-hidden="true">
+          <span class="badge-dot"></span>
+          FIELD NOTES <span class="badge-divider">/</span> 01
+        </div>
+      </section>
+
+      <footer class="game-footer">
+        <p><span class="key-hint">WASD</span> or <span class="key-hint">← ↑ ↓ →</span> to explore <span class="footer-divider">·</span> Find the glowing shards</p>
+        <div class="touch-controls" aria-label="Touch movement controls">
+          <button type="button" data-direction="up" aria-label="Move up">↑</button>
+          <div>
+            <button type="button" data-direction="left" aria-label="Move left">←</button>
+            <button type="button" data-direction="down" aria-label="Move down">↓</button>
+            <button type="button" data-direction="right" aria-label="Move right">→</button>
+          </div>
+        </div>
+        <span class="footer-note">TAKE YOUR TIME, LITTLE EXPLORER</span>
+      </footer>
+    </main>
+  </body>
+</html>
