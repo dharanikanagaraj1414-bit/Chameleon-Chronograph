@@ -71,8 +71,8 @@
   const shards = [];
   const particles = [];
   const relays = [
-    { id: "bloom", x: 0.17, y: 0.48, color: "#ff9bc4", glow: "255, 155, 196", pigment: pigments.bloom, beat: 0, phase: 0.3 },
-    { id: "orchid", x: 0.83, y: 0.48, color: "#c4a0ff", glow: "196, 160, 255", pigment: pigments.orchid, beat: 2, phase: 3.2 },
+    { id: "bloom", x: 0.17, y: 0.48, color: "#ff9bc4", glow: "255, 155, 196", pigment: pigments.bloom, intervalBeats: 2, offsetBeat: 0, phase: 0.3 },
+    { id: "orchid", x: 0.83, y: 0.48, color: "#c4a0ff", glow: "196, 160, 255", pigment: pigments.orchid, intervalBeats: 3, offsetBeat: 2, phase: 3.2 },
   ];
   const relayLinks = [[0, 1]];
   const glowPlants = [
@@ -121,7 +121,7 @@
   let gameState = "menu";
   let selectedLevel = "canopy";
   let moveTarget = null;
-  const tempo = 96;
+  const tempo = 120;
   const beatDuration = 60000 / tempo;
   const activationWindow = 180;
   const perfectWindow = 55;
@@ -250,9 +250,16 @@
     const elapsedRhythm = timestamp - rhythmOrigin;
     if (elapsedRhythm < 0) return null;
     const beatNumber = Math.floor(elapsedRhythm / beatDuration);
-    const currentBeat = beatNumber % beatLamps.length;
     const beatPhase = elapsedRhythm - beatNumber * beatDuration;
-    return currentBeat === relay.beat && beatPhase <= activationWindow ? beatPhase : null;
+    return isRelayActivationBeat(relay, beatNumber) && beatPhase <= activationWindow ? beatPhase : null;
+  }
+
+  function isRelayActivationBeat(relay, beatNumber) {
+    return beatNumber >= relay.offsetBeat && (beatNumber - relay.offsetBeat) % relay.intervalBeats === 0;
+  }
+
+  function relayIntervalLabel(relay) {
+    return `EVERY ${relay.intervalBeats} BEATS`;
   }
 
   function getUnsyncedRelays() {
@@ -264,15 +271,19 @@
     const beatNumber = Math.floor((timestamp - rhythmOrigin) / beatDuration);
     const currentBeat = beatNumber % beatLamps.length;
     const phase = ((timestamp - rhythmOrigin) % beatDuration) / beatDuration;
-    const windowOpen = relays.some((relay) =>
-      !relay.activated && relay.beat === currentBeat && phase * beatDuration <= activationWindow);
+    const availableRelays = relays.filter((relay) =>
+      !relay.activated
+      && isRelayActivationBeat(relay, beatNumber)
+      && phase * beatDuration <= activationWindow);
+    const windowOpen = availableRelays.length > 0;
     beatLamps.forEach((lamp, index) => {
       const active = index === currentBeat;
       lamp.classList.toggle("is-lit", active);
       lamp.classList.toggle("is-downbeat", active && windowOpen);
     });
     rhythmCount.textContent = `BEAT ${String(currentBeat + 1).padStart(2, "0")} / 04`;
-    rhythmLights.setAttribute("aria-label", `Beat ${currentBeat + 1} of 4${windowOpen ? ", relay activation window" : ""}`);
+    const activationTargets = availableRelays.map((relay) => relay.id.toUpperCase()).join(" and ");
+    rhythmLights.setAttribute("aria-label", `Beat ${currentBeat + 1} of 4${windowOpen ? `, activation window for ${activationTargets}` : ""}`);
     rhythmLights.style.setProperty("--beat-intensity", String(1 - phase * 0.65));
   }
 
@@ -319,13 +330,13 @@
 
     const beatPhase = getRelayBeatPhase(relay, timestamp);
     if (beatPhase === null) {
-      showTimingFeedback("missed", `${relay.id.toUpperCase()} RELAY · ACTIVATE ON BEAT ${relay.beat + 1}`);
-      setRelayGuidance(`WAIT FOR BEAT ${relay.beat + 1} TO SYNC ${relay.id.toUpperCase()}`, "", 900);
+      showTimingFeedback("missed", `${relay.id.toUpperCase()} RELAY · ${relay.intervalBeats}-BEAT CYCLE`);
+      setRelayGuidance(`${relay.id.toUpperCase()} PULSES ${relayIntervalLabel(relay)}`, "", 900);
       return;
     }
 
     const grade = beatPhase <= perfectWindow ? "perfect" : "good";
-    showTimingFeedback(grade, `${relay.id.toUpperCase()} RELAY · BEAT ${relay.beat + 1}`);
+    showTimingFeedback(grade, `${relay.id.toUpperCase()} RELAY · ${relay.intervalBeats}-BEAT CYCLE`);
     relay.activated = true;
     player.pigment = relay.pigment;
     targetRelayId = null;
@@ -339,7 +350,7 @@
     }
 
     const nextRelay = getUnsyncedRelays()[0];
-    setRelayGuidance(`${syncedCount}/2 · ${nextRelay.id.toUpperCase()} · BEAT ${nextRelay.beat + 1}`, "success", 1500);
+    setRelayGuidance(`${syncedCount}/2 · ${nextRelay.id.toUpperCase()} · ${relayIntervalLabel(nextRelay)}`, "success", 1500);
   }
 
   function updateRelayTarget() {
@@ -369,7 +380,7 @@
     if (performance.now() < relayFeedbackUntil) return;
     if (!target) {
       const availableTargets = unsyncedRelays
-        .map((relay) => `${relay.id.toUpperCase()} B${relay.beat + 1}`)
+        .map((relay) => `${relay.id.toUpperCase()} ${relay.intervalBeats}-BEAT`)
         .join(" / ");
       setRelayGuidance(`${availableTargets} · ANY ORDER`);
       return;
@@ -377,9 +388,9 @@
 
     const distance = Math.hypot(player.x - target.x * width, player.y - target.y * height);
     if (distance <= 42) {
-      setRelayGuidance(`${target.id.toUpperCase()} TARGET · WAIT FOR BEAT ${target.beat + 1}`, "ready");
+      setRelayGuidance(`${target.id.toUpperCase()} · ${relayIntervalLabel(target)}`, "ready");
     } else {
-      setRelayGuidance(`APPROACH ${target.id.toUpperCase()} · ACTIVATE ON BEAT ${target.beat + 1}`);
+      setRelayGuidance(`APPROACH ${target.id.toUpperCase()} · ${target.intervalBeats}-BEAT CYCLE`);
     }
   }
 
@@ -591,7 +602,7 @@
       context.font = '8px "DM Mono", monospace';
       context.textAlign = "center";
       context.fillStyle = available ? "#fff5d5" : "rgba(239, 244, 224, 0.78)";
-      context.fillText(`${String.fromCharCode(65 + relays.indexOf(relay))} ${relay.id.toUpperCase()} · BEAT ${relay.beat + 1}`, x, y + radius + 17);
+      context.fillText(`${String.fromCharCode(65 + relays.indexOf(relay))} ${relay.id.toUpperCase()} · ${relay.intervalBeats}-BEAT CYCLE`, x, y + radius + 17);
       context.restore();
     }
   }
@@ -1151,7 +1162,7 @@
     for (let index = 0; index < 3; index += 1) shards.push(createShard());
     shardCounter.textContent = "00";
     timeCounter.textContent = "00:00";
-    setRelayGuidance("BLOOM B1 · ORCHID B3 · ANY ORDER");
+    setRelayGuidance("BLOOM EVERY 2 · ORCHID EVERY 3");
     startRhythm();
     canvas.focus();
   }
