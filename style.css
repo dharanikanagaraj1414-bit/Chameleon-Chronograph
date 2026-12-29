@@ -328,6 +328,62 @@ body.is-playing .game-frame canvas {
   text-shadow: 0 0 8px rgba(117, 240, 212, 0.35);
 }
 
+.predator-pressure {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 6px;
+  color: #b7c9a9;
+  font-family: "DM Mono", monospace;
+  font-size: 7px;
+  letter-spacing: 0.08em;
+}
+
+.predator-pressure-count {
+  color: #8df3d7;
+  font-variant-numeric: tabular-nums;
+}
+
+.predator-pressure-track {
+  grid-column: 1 / -1;
+  height: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(220, 237, 191, 0.2);
+  border-radius: 999px;
+  background: rgba(3, 17, 15, 0.7);
+}
+
+.predator-pressure-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: #75f0d4;
+  box-shadow: 0 0 8px rgba(117, 240, 212, 0.75);
+  transition: width 220ms ease, background-color 220ms ease, box-shadow 220ms ease;
+}
+
+.predator-pressure[data-level="rising"] .predator-pressure-count {
+  color: #e8df9b;
+}
+
+.predator-pressure[data-level="rising"] .predator-pressure-fill {
+  background: #e8df9b;
+  box-shadow: 0 0 8px rgba(232, 223, 155, 0.75);
+}
+
+.predator-pressure[data-level="high"] .predator-pressure-count,
+.predator-pressure[data-level="critical"] .predator-pressure-count {
+  color: #ff9a9e;
+}
+
+.predator-pressure[data-level="high"] .predator-pressure-fill,
+.predator-pressure[data-level="critical"] .predator-pressure-fill {
+  background: #ff777f;
+  box-shadow: 0 0 10px rgba(255, 119, 127, 0.85);
+}
+
 .timing-feedback {
   position: absolute;
   z-index: 3;
@@ -981,6 +1037,12 @@ body.is-playing .game-frame canvas {
   backdrop-filter: blur(7px);
 }
 
+.victory-dialog.is-defeat::backdrop {
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(151, 51, 53, 0.34), transparent 60%),
+    rgba(14, 8, 11, 0.84);
+}
+
 .victory-card {
   position: relative;
   overflow: hidden;
@@ -992,6 +1054,13 @@ body.is-playing .game-frame canvas {
     linear-gradient(145deg, #1d4739, #122e2b 75%);
   box-shadow: 0 28px 90px rgba(0, 0, 0, 0.5), inset 0 1px rgba(255, 255, 255, 0.06);
   text-align: center;
+}
+
+.victory-card.is-defeat {
+  border-color: rgba(255, 154, 158, 0.3);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 119, 127, 0.14), transparent 47%),
+    linear-gradient(145deg, #4a2d35, #211d27 75%);
 }
 
 .victory-spark {
@@ -1006,6 +1075,13 @@ body.is-playing .game-frame canvas {
   background: rgba(211, 237, 136, 0.1);
   box-shadow: 0 0 24px rgba(211, 237, 136, 0.16);
   font-size: 24px;
+}
+
+.victory-card.is-defeat .victory-spark {
+  border-color: rgba(255, 154, 158, 0.45);
+  color: #ffb0a7;
+  background: rgba(255, 119, 127, 0.12);
+  box-shadow: 0 0 24px rgba(255, 119, 127, 0.18);
 }
 
 .victory-card .menu-kicker {
@@ -1029,6 +1105,11 @@ body.is-playing .game-frame canvas {
   letter-spacing: -0.055em;
   line-height: 1;
   text-shadow: 0 0 30px rgba(211, 237, 136, 0.2);
+}
+
+.victory-card.is-defeat h2 {
+  color: #ffb0a7;
+  text-shadow: 0 0 30px rgba(255, 119, 127, 0.22);
 }
 
 .victory-copy {

@@ -32,7 +32,7 @@
       </header>
 
       <section class="game-frame" aria-label="Game area">
-        <canvas id="game-canvas" tabindex="0" aria-label="A mysterious jungle with moving relay nodes. Repeat Bloom on Ebb then Orchid on Flood three times for six timed hits. Bloom pulses every 2 beats; Orchid every 3.">
+        <canvas id="game-canvas" tabindex="0" aria-label="A mysterious jungle with moving relay nodes. Repeat Bloom on Ebb then Orchid on Flood three times for six timed hits. Bloom pulses every 2 beats; Orchid every 3. Each missed activation raises predator pressure; complete all six hits before five misses.">
           Your browser does not support HTML canvas.
         </canvas>
         <div class="canvas-badge" aria-hidden="true">
@@ -57,6 +57,11 @@
           <span class="relay-guidance" id="relay-guidance" aria-live="polite">Reach a relay to sync its pigment</span>
           <span class="rhythm-status" id="rhythm-status" aria-live="polite"></span>
           <span class="tide-status" id="tide-status" data-direction="ebb" aria-live="polite">EBB TIDE · → EAST</span>
+          <div class="predator-pressure" id="predator-pressure" role="meter" aria-label="Predator pressure" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" aria-valuetext="0 of 5 missed activations" data-level="calm">
+            <span class="predator-pressure-label">PREDATOR PRESSURE</span>
+            <span class="predator-pressure-count" id="predator-pressure-count">0/5</span>
+            <span class="predator-pressure-track" aria-hidden="true"><span class="predator-pressure-fill" id="predator-pressure-fill"></span></span>
+          </div>
         </div>
         <div class="timing-feedback" id="timing-feedback" aria-live="polite" aria-atomic="true">
           <strong id="timing-word"></strong>
@@ -74,7 +79,7 @@
             <button type="button" data-direction="right" aria-label="Move right">→</button>
           </div>
         </div>
-        <span class="footer-note">TAKE YOUR TIME, LITTLE EXPLORER</span>
+        <span class="footer-note">WATCH THE SHADOWS, LITTLE EXPLORER</span>
       </footer>
     </main>
 
@@ -94,7 +99,7 @@
           <section class="menu-intro">
             <p class="menu-kicker"><span>✳</span> A LITTLE ADVENTURE THROUGH TIME</p>
             <h2 id="menu-title">Chameleon<br><em>Chronograph</em></h2>
-            <p class="menu-description">The jungle is full of little moments. Slow down, explore, and gather the time-lit shards hidden among the leaves.</p>
+            <p class="menu-description">Gather time-lit shards and bring the relay network into rhythm before the predator catches up.</p>
             <div class="menu-actions">
               <button class="start-button" id="start-button" type="button">
                 <span>Start game</span><span class="button-arrow" aria-hidden="true">↗</span>
@@ -103,7 +108,7 @@
                 <span class="info-icon" aria-hidden="true">?</span> How to play
               </button>
             </div>
-            <p class="menu-footnote"><span class="tiny-spark" aria-hidden="true">✦</span> NO RUSH. THE JUNGLE KEEPS ITS OWN TIME.</p>
+            <p class="menu-footnote"><span class="tiny-spark" aria-hidden="true">✦</span> KEEP TIME BEFORE THE JUNGLE DOES.</p>
           </section>
 
           <section class="level-picker" aria-labelledby="level-title">
@@ -147,13 +152,14 @@
       </form>
       <p class="menu-kicker"><span>✳</span> FIELD GUIDE</p>
       <h2 id="instructions-title">A few gentle pointers</h2>
-      <p>Wander through the jungle and collect the glowing chronoshards. There’s no timer to beat—your jungle time simply keeps track of the moments you spend exploring.</p>
+      <p>Collect glowing chronoshards and synchronize all six relay hits before predator pressure peaks.</p>
       <div class="instruction-row"><span class="instruction-key">W A S D</span><span>Move around the jungle</span></div>
       <div class="instruction-row"><span class="instruction-key">← ↑ ↓ →</span><span>Or use the arrow keys</span></div>
       <div class="instruction-row"><span class="instruction-key">MOUSE</span><span>Click a spot to move there; click a shard to collect it</span></div>
       <div class="instruction-row"><span class="instruction-key">TIDE</span><span>Ebb flows east, then Flood flows west every 12 seconds; the stream gently drifts you along</span></div>
-      <div class="instruction-row"><span class="instruction-key">RELAYS</span><span>Repeat Bloom → Orchid three times (6 hits total). Bloom pulses every 2 beats during Ebb; Orchid every 3 during Flood. Misses keep your progress</span></div>
+      <div class="instruction-row"><span class="instruction-key">RELAYS</span><span>Repeat Bloom → Orchid three times (6 hits total). Bloom pulses every 2 beats during Ebb; Orchid every 3 during Flood</span></div>
       <div class="instruction-row"><span class="instruction-key">SYNC</span><span>Use E/Space or tap the nearby target during its glowing beat window</span></div>
+      <div class="instruction-row"><span class="instruction-key">PRESSURE</span><span>A missed activation raises pressure by one. Hits keep their progress, but five misses end the run</span></div>
       <div class="instruction-row"><span class="instruction-key">TOUCH</span><span>Use the on-screen arrows on mobile</span></div>
       <button class="start-button dialog-start" id="dialog-start-button" type="button"><span>Sounds lovely</span><span class="button-arrow" aria-hidden="true">↗</span></button>
     </dialog>
@@ -174,6 +180,25 @@
           <button class="instructions-button" id="victory-menu" type="button">Main menu</button>
         </div>
         <span class="victory-footnote">THANK YOU FOR KEEPING TIME WITH THE JUNGLE</span>
+      </div>
+    </dialog>
+
+    <dialog class="victory-dialog is-defeat" id="defeat-dialog" aria-labelledby="defeat-title">
+      <div class="victory-card is-defeat">
+        <span class="victory-spark" aria-hidden="true">!</span>
+        <p class="menu-kicker"><span>✳</span> PREDATOR PRESSURE PEAKED</p>
+        <p class="victory-level">THE HUNT IS CLOSE</p>
+        <h2 id="defeat-title">Caught!</h2>
+        <p class="victory-copy">The predator caught your scent after five missed activations. Finish all six relay hits before pressure fills to escape.</p>
+        <div class="victory-stats">
+          <div><span>RELAY HITS</span><strong id="defeat-relays">0/6</strong></div>
+          <div><span>PREDATOR PRESSURE</span><strong id="defeat-pressure">5/5</strong></div>
+        </div>
+        <div class="victory-actions">
+          <button class="start-button" id="defeat-retry" type="button"><span>Try again</span><span class="button-arrow" aria-hidden="true">↗</span></button>
+          <button class="instructions-button" id="defeat-menu" type="button">Main menu</button>
+        </div>
+        <span class="victory-footnote">JUNGLE TIME <span id="defeat-time">00:00</span></span>
       </div>
     </dialog>
   </body>

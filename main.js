@@ -15,16 +15,25 @@
   const rhythmCount = document.querySelector("#rhythm-count");
   const rhythmStatus = document.querySelector("#rhythm-status");
   const relayGuidance = document.querySelector("#relay-guidance");
+  const predatorPressureMeter = document.querySelector("#predator-pressure");
+  const predatorPressureCount = document.querySelector("#predator-pressure-count");
+  const predatorPressureFill = document.querySelector("#predator-pressure-fill");
   const timingFeedback = document.querySelector("#timing-feedback");
   const timingWord = document.querySelector("#timing-word");
   const timingDetail = document.querySelector("#timing-detail");
   const victoryDialog = document.querySelector("#victory-dialog");
+  const defeatDialog = document.querySelector("#defeat-dialog");
   const victoryTime = document.querySelector("#victory-time");
   const victoryShards = document.querySelector("#victory-shards");
   const replayButton = document.querySelector("#victory-replay");
   const victoryMenuButton = document.querySelector("#victory-menu");
+  const defeatTime = document.querySelector("#defeat-time");
+  const defeatRelays = document.querySelector("#defeat-relays");
+  const defeatPressure = document.querySelector("#defeat-pressure");
+  const defeatRetryButton = document.querySelector("#defeat-retry");
+  const defeatMenuButton = document.querySelector("#defeat-menu");
 
-  if (!canvas || !context || !tideStatus || !shardCounter || !timeCounter || !menu || !startButton || !menuButton || !instructionsButton || !instructionsDialog || !dialogStartButton || !rhythmToggle || !rhythmLights || !rhythmCount || !rhythmStatus || !relayGuidance || !timingFeedback || !timingWord || !timingDetail || !victoryDialog || !victoryTime || !victoryShards || !replayButton || !victoryMenuButton) {
+  if (!canvas || !context || !tideStatus || !shardCounter || !timeCounter || !menu || !startButton || !menuButton || !instructionsButton || !instructionsDialog || !dialogStartButton || !rhythmToggle || !rhythmLights || !rhythmCount || !rhythmStatus || !relayGuidance || !predatorPressureMeter || !predatorPressureCount || !predatorPressureFill || !timingFeedback || !timingWord || !timingDetail || !victoryDialog || !defeatDialog || !victoryTime || !victoryShards || !replayButton || !victoryMenuButton || !defeatTime || !defeatRelays || !defeatPressure || !defeatRetryButton || !defeatMenuButton) {
     throw new Error("The game canvas or HUD could not be initialized.");
   }
 
@@ -130,6 +139,7 @@
   const activationWindow = 180;
   const perfectWindow = 55;
   const tideInterval = 12;
+  const predatorPressureLimit = 5;
   const waterCurrentSpeed = 34;
   const beatLamps = Array.from(rhythmLights.querySelectorAll(".rhythm-light"));
   let rhythmActive = false;
@@ -140,6 +150,7 @@
   let audioScheduler = null;
   let targetRelayId = null;
   let relaySequenceIndex = 0;
+  let predatorPressure = 0;
   let relayFeedbackUntil = 0;
   let timingFeedbackTimer = null;
 
@@ -333,47 +344,82 @@
     }, 1050);
   }
 
+  function updatePredatorPressure() {
+    predatorPressureCount.textContent = `${predatorPressure}/${predatorPressureLimit}`;
+    predatorPressureFill.style.width = `${(predatorPressure / predatorPressureLimit) * 100}%`;
+    predatorPressureMeter.setAttribute("aria-valuenow", String(predatorPressure));
+    predatorPressureMeter.setAttribute(
+      "aria-valuetext",
+      `${predatorPressure} of ${predatorPressureLimit} missed activations`,
+    );
+    predatorPressureMeter.dataset.level = predatorPressure >= 4
+      ? "critical"
+      : predatorPressure >= 3
+        ? "high"
+        : predatorPressure > 0
+          ? "rising"
+          : "calm";
+  }
+
+  function registerMiss(detail, guidance, holdMs = 0) {
+    predatorPressure = Math.min(predatorPressure + 1, predatorPressureLimit);
+    updatePredatorPressure();
+    const reachedLimit = predatorPressure >= predatorPressureLimit;
+    const feedback = reachedLimit
+      ? `PREDATOR CAUGHT UP · ${detail}`
+      : `${detail} · PRESSURE ${predatorPressure}/${predatorPressureLimit}`;
+    showTimingFeedback("missed", feedback);
+    setRelayGuidance(guidance, "", holdMs);
+    if (reachedLimit) showLevelDefeat();
+  }
+
   function attemptRelayActivation(timestamp = performance.now()) {
     if (gameState !== "playing") return;
     const relay = relays.find((entry) => entry.id === targetRelayId);
     if (!relay) {
-      showTimingFeedback("missed", "SELECT A RELAY TO BEGIN");
-      setRelayGuidance("CLICK A RELAY TO SET A TARGET", "", 900);
+      registerMiss("SELECT A RELAY TO BEGIN", "CLICK A RELAY TO SET A TARGET", 900);
       return;
     }
 
     const expectedRelay = getNextRelay();
     if (!expectedRelay) return;
     if (relay !== expectedRelay) {
-      showTimingFeedback("missed", `${expectedRelay.id.toUpperCase()} MUST GO NEXT`);
-      setRelayGuidance(`STEP ${relaySequenceIndex + 1}/6 · ${expectedRelay.id.toUpperCase()} NEXT`, "", 1100);
+      registerMiss(
+        `${expectedRelay.id.toUpperCase()} MUST GO NEXT`,
+        `STEP ${relaySequenceIndex + 1}/6 · ${expectedRelay.id.toUpperCase()} NEXT`,
+        1100,
+      );
       return;
     }
 
     const relayPosition = getRelayPosition(relay);
     const distance = Math.hypot(player.x - relayPosition.x, player.y - relayPosition.y);
     if (distance > 42) {
-      showTimingFeedback("missed", "MOVE CLOSER TO THE TARGET RELAY");
-      setRelayGuidance(`APPROACH ${relay.id.toUpperCase()} RELAY`, "", 900);
+      registerMiss("MOVE CLOSER TO THE TARGET RELAY", `APPROACH ${relay.id.toUpperCase()} RELAY`, 900);
       return;
     }
     if (isRelaySynced(relay)) {
-      showTimingFeedback("missed", "RELAY ALREADY SYNCED");
-      setRelayGuidance(`${relay.id.toUpperCase()} RELAY IS ALREADY SYNCED`, "success", 1100);
+      registerMiss(`${relay.id.toUpperCase()} RELAY ALREADY SYNCED`, `${relay.id.toUpperCase()} RELAY IS ALREADY SYNCED`, 1100);
       return;
     }
 
     const tideName = getTide(elapsed).name;
     if (tideName !== relay.requiredTide) {
-      showTimingFeedback("missed", `${relay.id.toUpperCase()} · ${relay.requiredTide} TIDE REQUIRED`);
-      setRelayGuidance(`${relay.id.toUpperCase()} REQUIRES ${relay.requiredTide} TIDE`, "", 1100);
+      registerMiss(
+        `${relay.id.toUpperCase()} · ${relay.requiredTide} TIDE REQUIRED`,
+        `${relay.id.toUpperCase()} REQUIRES ${relay.requiredTide} TIDE`,
+        1100,
+      );
       return;
     }
 
     const beatPhase = getRelayBeatPhase(relay, timestamp);
     if (beatPhase === null) {
-      showTimingFeedback("missed", `${relay.id.toUpperCase()} RELAY · ${relay.intervalBeats}-BEAT CYCLE`);
-      setRelayGuidance(`${relay.id.toUpperCase()} · ${relay.requiredTide} · ${relayIntervalLabel(relay)}`, "", 900);
+      registerMiss(
+        `${relay.id.toUpperCase()} RELAY · ${relay.intervalBeats}-BEAT CYCLE`,
+        `${relay.id.toUpperCase()} · ${relay.requiredTide} · ${relayIntervalLabel(relay)}`,
+        900,
+      );
       return;
     }
 
@@ -903,10 +949,11 @@
       const shimmer = (Math.sin(time * 0.7 + pair.phase) + 1) * 0.5;
       const blinking = Math.sin(time * 1.7 + pair.phase) > 0.96;
       const eyeHeight = blinking ? 0.45 : 1.25 + shimmer * 1.1;
+      const pressureRatio = predatorPressure / predatorPressureLimit;
       context.save();
-      context.globalAlpha = 0.24 + shimmer * 0.3;
+      context.globalAlpha = 0.24 + shimmer * 0.3 + pressureRatio * 0.25;
       context.shadowColor = pair.color;
-      context.shadowBlur = 5 + shimmer * 8;
+      context.shadowBlur = 5 + shimmer * 8 + pressureRatio * 14;
       for (const side of [-1, 1]) {
         const eyeX = x + side * pair.spacing;
         context.fillStyle = "rgba(2, 8, 10, 0.92)";
@@ -1311,6 +1358,7 @@
 
   function startGame() {
     if (victoryDialog.open) victoryDialog.close();
+    if (defeatDialog.open) defeatDialog.close();
     instructionsDialog.close();
     menu.hidden = true;
     document.body.classList.add("is-playing");
@@ -1326,6 +1374,8 @@
     player.pigment = pigments.canopy;
     targetRelayId = null;
     relaySequenceIndex = 0;
+    predatorPressure = 0;
+    updatePredatorPressure();
     relayFeedbackUntil = 0;
     moveTarget = null;
     for (const relay of relays) {
@@ -1354,9 +1404,23 @@
     victoryMenuButton.focus();
   }
 
+  function showLevelDefeat() {
+    gameState = "caught";
+    stopRhythm();
+    keys.clear();
+    targetRelayId = null;
+    moveTarget = null;
+    defeatTime.textContent = timeCounter.textContent;
+    defeatRelays.textContent = `${relaySequenceIndex}/6`;
+    defeatPressure.textContent = `${predatorPressure}/${predatorPressureLimit}`;
+    defeatDialog.showModal();
+    defeatRetryButton.focus();
+  }
+
   function showMenu() {
     gameState = "menu";
     if (victoryDialog.open) victoryDialog.close();
+    if (defeatDialog.open) defeatDialog.close();
     stopRhythm();
     keys.clear();
     targetRelayId = null;
@@ -1370,6 +1434,8 @@
   menuButton.addEventListener("click", showMenu);
   replayButton.addEventListener("click", startGame);
   victoryMenuButton.addEventListener("click", showMenu);
+  defeatRetryButton.addEventListener("click", startGame);
+  defeatMenuButton.addEventListener("click", showMenu);
   instructionsButton.addEventListener("click", () => instructionsDialog.showModal());
   rhythmToggle.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
