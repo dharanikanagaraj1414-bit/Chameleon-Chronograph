@@ -17,8 +17,13 @@
   const timingFeedback = document.querySelector("#timing-feedback");
   const timingWord = document.querySelector("#timing-word");
   const timingDetail = document.querySelector("#timing-detail");
+  const victoryDialog = document.querySelector("#victory-dialog");
+  const victoryTime = document.querySelector("#victory-time");
+  const victoryShards = document.querySelector("#victory-shards");
+  const replayButton = document.querySelector("#victory-replay");
+  const victoryMenuButton = document.querySelector("#victory-menu");
 
-  if (!canvas || !context || !shardCounter || !timeCounter || !menu || !startButton || !menuButton || !instructionsButton || !instructionsDialog || !dialogStartButton || !rhythmToggle || !rhythmLights || !rhythmCount || !rhythmStatus || !relayGuidance || !timingFeedback || !timingWord || !timingDetail) {
+  if (!canvas || !context || !shardCounter || !timeCounter || !menu || !startButton || !menuButton || !instructionsButton || !instructionsDialog || !dialogStartButton || !rhythmToggle || !rhythmLights || !rhythmCount || !rhythmStatus || !relayGuidance || !timingFeedback || !timingWord || !timingDetail || !victoryDialog || !victoryTime || !victoryShards || !replayButton || !victoryMenuButton) {
     throw new Error("The game canvas or HUD could not be initialized.");
   }
 
@@ -314,6 +319,7 @@
     relaySequenceIndex += 1;
     if (relaySequenceIndex === relays.length) {
       setRelayGuidance("RHYTHM PATH COMPLETE · 3/3 RELAYS SYNCED", "success", 2400);
+      showLevelVictory();
       return;
     }
 
@@ -1013,6 +1019,7 @@
   });
 
   function startGame() {
+    if (victoryDialog.open) victoryDialog.close();
     instructionsDialog.close();
     menu.hidden = true;
     document.body.classList.add("is-playing");
@@ -1041,8 +1048,21 @@
     canvas.focus();
   }
 
+  function showLevelVictory() {
+    gameState = "complete";
+    stopRhythm();
+    keys.clear();
+    targetRelayId = null;
+    moveTarget = null;
+    victoryTime.textContent = timeCounter.textContent;
+    victoryShards.textContent = shardCounter.textContent;
+    victoryDialog.showModal();
+    victoryMenuButton.focus();
+  }
+
   function showMenu() {
     gameState = "menu";
+    if (victoryDialog.open) victoryDialog.close();
     stopRhythm();
     keys.clear();
     targetRelayId = null;
@@ -1054,6 +1074,8 @@
   startButton.addEventListener("click", startGame);
   dialogStartButton.addEventListener("click", startGame);
   menuButton.addEventListener("click", showMenu);
+  replayButton.addEventListener("click", startGame);
+  victoryMenuButton.addEventListener("click", showMenu);
   instructionsButton.addEventListener("click", () => instructionsDialog.showModal());
   rhythmToggle.addEventListener("click", () => {
     soundEnabled = !soundEnabled;

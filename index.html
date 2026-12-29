@@ -155,5 +155,24 @@
       <div class="instruction-row"><span class="instruction-key">TOUCH</span><span>Use the on-screen arrows on mobile</span></div>
       <button class="start-button dialog-start" id="dialog-start-button" type="button"><span>Sounds lovely</span><span class="button-arrow" aria-hidden="true">↗</span></button>
     </dialog>
+
+    <dialog class="victory-dialog" id="victory-dialog" aria-labelledby="victory-title">
+      <div class="victory-card">
+        <span class="victory-spark" aria-hidden="true">✦</span>
+        <p class="menu-kicker"><span>✳</span> CHRONOGRAPH SYNCHRONIZED</p>
+        <p class="victory-level">LEVEL 1 COMPLETE</p>
+        <h2 id="victory-title">Victory!</h2>
+        <p class="victory-copy">Bloom, Lagoon, and Orchid are beating as one. The jungle is back in rhythm.</p>
+        <div class="victory-stats">
+          <div><span>JUNGLE TIME</span><strong id="victory-time">00:00</strong></div>
+          <div><span>CHRONOSHARDS</span><strong id="victory-shards">00</strong></div>
+        </div>
+        <div class="victory-actions">
+          <button class="start-button" id="victory-replay" type="button"><span>Play again</span><span class="button-arrow" aria-hidden="true">↗</span></button>
+          <button class="instructions-button" id="victory-menu" type="button">Main menu</button>
+        </div>
+        <span class="victory-footnote">THANK YOU FOR KEEPING TIME WITH THE JUNGLE</span>
+      </div>
+    </dialog>
   </body>
 </html>
