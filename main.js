@@ -9,8 +9,12 @@
   const instructionsButton = document.querySelector("#instructions-button");
   const instructionsDialog = document.querySelector("#instructions-dialog");
   const dialogStartButton = document.querySelector("#dialog-start-button");
+  const rhythmToggle = document.querySelector("#rhythm-toggle");
+  const rhythmLights = document.querySelector("#rhythm-lights");
+  const rhythmCount = document.querySelector("#rhythm-count");
+  const rhythmStatus = document.querySelector("#rhythm-status");
 
-  if (!canvas || !context || !shardCounter || !timeCounter || !menu || !startButton || !menuButton || !instructionsButton || !instructionsDialog || !dialogStartButton) {
+  if (!canvas || !context || !shardCounter || !timeCounter || !menu || !startButton || !menuButton || !instructionsButton || !instructionsDialog || !dialogStartButton || !rhythmToggle || !rhythmLights || !rhythmCount || !rhythmStatus) {
     throw new Error("The game canvas or HUD could not be initialized.");
   }
 
@@ -109,6 +113,118 @@
   let gameState = "menu";
   let selectedLevel = "canopy";
   let moveTarget = null;
+  const tempo = 96;
+  const beatDuration = 60000 / tempo;
+  const beatLamps = Array.from(rhythmLights.querySelectorAll(".rhythm-light"));
+  let rhythmActive = false;
+  let soundEnabled = true;
+  let rhythmOrigin = 0;
+  let nextAudioBeat = 0;
+  let audioContext = null;
+  let audioScheduler = null;
+
+  function updateSoundButton() {
+    rhythmToggle.setAttribute("aria-pressed", String(soundEnabled));
+    rhythmToggle.textContent = soundEnabled ? "♫ SOUND ON" : "♫ SOUND OFF";
+  }
+
+  function playBeat(time, accented) {
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(accented ? 170 : 125, time);
+    oscillator.frequency.exponentialRampToValueAtTime(accented ? 62 : 76, time + 0.13);
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.exponentialRampToValueAtTime(accented ? 0.16 : 0.09, time + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.15);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start(time);
+    oscillator.stop(time + 0.16);
+  }
+
+  function scheduleAudioBeats() {
+    if (!rhythmActive || !soundEnabled || !audioContext || audioContext.state !== "running") return;
+    const now = performance.now();
+    while (rhythmOrigin + nextAudioBeat * beatDuration <= now + 100) {
+      const beatAt = rhythmOrigin + nextAudioBeat * beatDuration;
+      const audioTime = audioContext.currentTime + Math.max(0, (beatAt - now) / 1000);
+      playBeat(audioTime, nextAudioBeat % 4 === 0);
+      nextAudioBeat += 1;
+    }
+  }
+
+  function startAudio() {
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) {
+      soundEnabled = false;
+      rhythmToggle.disabled = true;
+      rhythmStatus.textContent = "AUDIO UNAVAILABLE — VISUAL BEATS CONTINUE";
+      updateSoundButton();
+      return;
+    }
+
+    try {
+      if (!audioContext) audioContext = new AudioContextConstructor();
+    } catch (error) {
+      soundEnabled = false;
+      rhythmStatus.textContent = "AUDIO UNAVAILABLE — VISUAL BEATS CONTINUE";
+      updateSoundButton();
+      console.error("Could not initialize the jungle rhythm audio.", error);
+      return;
+    }
+
+    audioContext.resume().then(() => {
+      if (!rhythmActive || !soundEnabled) return;
+      nextAudioBeat = Math.max(nextAudioBeat, Math.ceil((performance.now() - rhythmOrigin) / beatDuration));
+      scheduleAudioBeats();
+      if (audioScheduler === null) audioScheduler = window.setInterval(scheduleAudioBeats, 25);
+      rhythmStatus.textContent = "";
+    }).catch((error) => {
+      soundEnabled = false;
+      rhythmStatus.textContent = "AUDIO BLOCKED — VISUAL BEATS CONTINUE";
+      updateSoundButton();
+      console.error("Could not resume the jungle rhythm audio.", error);
+    });
+  }
+
+  function startRhythm() {
+    if (audioScheduler !== null) {
+      window.clearInterval(audioScheduler);
+      audioScheduler = null;
+    }
+    rhythmActive = true;
+    rhythmOrigin = performance.now() + 80;
+    nextAudioBeat = 0;
+    rhythmStatus.textContent = "";
+    if (soundEnabled) startAudio();
+  }
+
+  function stopRhythm() {
+    rhythmActive = false;
+    if (audioScheduler !== null) {
+      window.clearInterval(audioScheduler);
+      audioScheduler = null;
+    }
+    beatLamps.forEach((lamp) => lamp.classList.remove("is-lit", "is-downbeat"));
+    rhythmLights.setAttribute("aria-label", "Rhythm paused");
+    rhythmCount.textContent = "READY";
+  }
+
+  function updateRhythmVisuals(timestamp) {
+    if (!rhythmActive || timestamp < rhythmOrigin) return;
+    const beatNumber = Math.floor((timestamp - rhythmOrigin) / beatDuration);
+    const currentBeat = beatNumber % beatLamps.length;
+    const phase = ((timestamp - rhythmOrigin) % beatDuration) / beatDuration;
+    beatLamps.forEach((lamp, index) => {
+      const active = index === currentBeat;
+      lamp.classList.toggle("is-lit", active);
+      lamp.classList.toggle("is-downbeat", active && currentBeat === 0);
+    });
+    rhythmCount.textContent = `BEAT ${String(currentBeat + 1).padStart(2, "0")} / 04`;
+    rhythmLights.setAttribute("aria-label", `Beat ${currentBeat + 1} of 4${currentBeat === 0 ? ", downbeat" : ""}`);
+    rhythmLights.style.setProperty("--beat-intensity", String(1 - phase * 0.65));
+  }
 
   const leafClusters = [
     { x: 0.02, y: 0.36, scale: 1.1, flip: 1 },
@@ -604,6 +720,7 @@
     const delta = Math.min((timestamp - (lastFrame || timestamp)) / 1000, 0.04);
     lastFrame = timestamp;
     if (gameState === "playing") update(delta);
+    updateRhythmVisuals(timestamp);
     drawJungle(elapsed);
     drawRelayNetwork(elapsed);
     for (const shard of shards) drawShard(shard, elapsed);
@@ -682,10 +799,12 @@
     for (let index = 0; index < 3; index += 1) shards.push(createShard());
     shardCounter.textContent = "00";
     timeCounter.textContent = "00:00";
+    startRhythm();
   }
 
   function showMenu() {
     gameState = "menu";
+    stopRhythm();
     keys.clear();
     moveTarget = null;
     menu.hidden = false;
@@ -696,6 +815,17 @@
   dialogStartButton.addEventListener("click", startGame);
   menuButton.addEventListener("click", showMenu);
   instructionsButton.addEventListener("click", () => instructionsDialog.showModal());
+  rhythmToggle.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    updateSoundButton();
+    rhythmStatus.textContent = "";
+    if (soundEnabled && rhythmActive) {
+      startAudio();
+    } else if (audioScheduler !== null) {
+      window.clearInterval(audioScheduler);
+      audioScheduler = null;
+    }
+  });
 
   document.querySelectorAll("[data-level]").forEach((option) => {
     option.addEventListener("click", () => {

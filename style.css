@@ -180,6 +180,116 @@ body.is-playing .game-frame canvas {
   color: rgba(238, 242, 213, 0.4);
 }
 
+.rhythm-display {
+  position: absolute;
+  top: 14px;
+  right: 15px;
+  min-width: 190px;
+  padding: 9px 10px 8px;
+  border: 1px solid rgba(220, 237, 191, 0.19);
+  border-radius: 8px;
+  background: rgba(12, 35, 31, 0.7);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.12);
+  backdrop-filter: blur(7px);
+}
+
+.rhythm-heading,
+.rhythm-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rhythm-heading {
+  color: #b7c9a9;
+  font-family: "DM Mono", monospace;
+  font-size: 7px;
+  letter-spacing: 0.12em;
+}
+
+.rhythm-heading span:last-child {
+  color: var(--lime);
+}
+
+.rhythm-controls {
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.rhythm-lights {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rhythm-light {
+  width: 7px;
+  height: 7px;
+  border: 1px solid rgba(217, 235, 183, 0.38);
+  border-radius: 50%;
+  background: rgba(211, 237, 136, 0.11);
+  transition: background 90ms ease, box-shadow 90ms ease, transform 90ms ease;
+}
+
+.rhythm-light.is-lit {
+  transform: scale(1.25);
+  opacity: var(--beat-intensity, 1);
+  border-color: #e8ffa0;
+  background: #e8ffa0;
+  box-shadow: 0 0 6px 2px rgba(232, 255, 160, 0.74), 0 0 17px rgba(211, 237, 136, 0.72);
+}
+
+.rhythm-light.is-downbeat {
+  transform: scale(1.55);
+  opacity: var(--beat-intensity, 1);
+  background: #fff5b0;
+  box-shadow: 0 0 8px 3px rgba(255, 245, 176, 0.86), 0 0 22px rgba(232, 255, 160, 0.75);
+}
+
+.rhythm-count {
+  flex: 1;
+  color: #dce8cb;
+  font-family: "DM Mono", monospace;
+  font-size: 7px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.rhythm-toggle {
+  padding: 4px 6px;
+  border: 1px solid rgba(211, 237, 136, 0.27);
+  border-radius: 4px;
+  color: var(--lime);
+  background: rgba(211, 237, 136, 0.08);
+  font-family: "DM Mono", monospace;
+  font-size: 7px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rhythm-toggle[aria-pressed="false"] {
+  color: #9eac9d;
+  border-color: rgba(206, 230, 172, 0.14);
+  background: rgba(211, 237, 136, 0.03);
+}
+
+.rhythm-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.rhythm-status {
+  display: block;
+  min-height: 8px;
+  margin-top: 4px;
+  color: #f0c797;
+  font-family: "DM Mono", monospace;
+  font-size: 7px;
+  letter-spacing: 0.06em;
+  text-align: right;
+}
+
 .game-footer {
   min-height: 64px;
   display: flex;
@@ -778,6 +888,33 @@ body.is-playing .game-frame canvas {
     top: 12px;
     left: 12px;
     font-size: 7px;
+  }
+
+  .rhythm-display {
+    top: 9px;
+    right: 9px;
+    min-width: 166px;
+    padding: 7px 8px 5px;
+  }
+
+  .rhythm-heading,
+  .rhythm-count,
+  .rhythm-toggle {
+    font-size: 6px;
+  }
+
+  .rhythm-controls {
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .rhythm-lights {
+    gap: 4px;
+  }
+
+  .rhythm-light {
+    width: 6px;
+    height: 6px;
   }
 
   .game-footer {
