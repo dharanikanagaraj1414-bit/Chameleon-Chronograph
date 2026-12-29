@@ -78,7 +78,14 @@
     { id: "orchid", x: 0.66, y: 0.53, color: "#c4a0ff", glow: "196, 160, 255", pigment: pigments.orchid, phase: 3.2 },
     { id: "canopy", x: 0.84, y: 0.39, color: "#e2f583", glow: "226, 245, 131", pigment: pigments.canopy, phase: 4.7 },
   ];
-  const relayLinks = [[0, 1], [1, 2], [2, 3], [3, 0]];
+  const relayLinks = [[0, 1], [1, 2], [2, 3]];
+  const glowPlants = [
+    { x: 0.08, y: 0.8, color: "#ff9bc4", glow: "255, 155, 196", phase: 0.2 },
+    { x: 0.29, y: 0.88, color: "#75f0d4", glow: "117, 240, 212", phase: 1.4 },
+    { x: 0.52, y: 0.79, color: "#c4a0ff", glow: "196, 160, 255", phase: 2.7 },
+    { x: 0.74, y: 0.88, color: "#e2f583", glow: "226, 245, 131", phase: 3.8 },
+    { x: 0.94, y: 0.79, color: "#ffb78d", glow: "255, 183, 141", phase: 5.1 },
+  ];
   const levels = {
     canopy: {
       sky: ["#173d3a", "#39704f", "#173e32"],
@@ -286,6 +293,52 @@
     context.quadraticCurveTo(29, -5, 58, -5);
     context.stroke();
     context.restore();
+  }
+
+  function drawGlowPlants(time) {
+    for (const plant of glowPlants) {
+      const x = plant.x * width;
+      const y = plant.y * height;
+      const sway = Math.sin(time * 0.9 + plant.phase) * 3;
+      const glowRadius = 21 + (Math.sin(time * 2 + plant.phase) + 1) * 4;
+      const glow = context.createRadialGradient(x + sway, y - 5, 1, x + sway, y - 5, glowRadius);
+      glow.addColorStop(0, `rgba(${plant.glow}, 0.34)`);
+      glow.addColorStop(1, `rgba(${plant.glow}, 0)`);
+      context.fillStyle = glow;
+      context.beginPath();
+      context.arc(x + sway, y - 5, glowRadius, 0, Math.PI * 2);
+      context.fill();
+
+      context.strokeStyle = "rgba(120, 177, 115, 0.8)";
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(x, y + 20);
+      context.bezierCurveTo(x - 3, y + 9, x + sway, y + 5, x + sway, y - 5);
+      context.stroke();
+      drawLeaf(x - 1, y + 12, 0.2, -1, plant.color, -0.5 + sway * 0.01);
+      drawLeaf(x + 1, y + 8, 0.18, 1, "#7ddc9d", 0.3 + sway * 0.01);
+
+      context.save();
+      context.translate(x + sway, y - 5);
+      context.rotate(Math.sin(time * 0.7 + plant.phase) * 0.08);
+      context.shadowColor = plant.color;
+      context.shadowBlur = 12;
+      context.fillStyle = plant.color;
+      for (let petal = 0; petal < 5; petal += 1) {
+        context.save();
+        context.rotate((Math.PI * 2 * petal) / 5);
+        context.beginPath();
+        context.ellipse(0, -5, 2.8, 5, 0, 0, Math.PI * 2);
+        context.fill();
+        context.restore();
+      }
+      context.shadowBlur = 0;
+      context.fillStyle = "#fff4bd";
+      context.beginPath();
+      context.arc(0, 0, 2.2, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+    }
   }
 
   function drawRelayNetwork(time) {
@@ -722,6 +775,7 @@
     if (gameState === "playing") update(delta);
     updateRhythmVisuals(timestamp);
     drawJungle(elapsed);
+    drawGlowPlants(elapsed);
     drawRelayNetwork(elapsed);
     for (const shard of shards) drawShard(shard, elapsed);
     drawMoveTarget(elapsed);
