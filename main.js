@@ -14,8 +14,11 @@
   const rhythmCount = document.querySelector("#rhythm-count");
   const rhythmStatus = document.querySelector("#rhythm-status");
   const relayGuidance = document.querySelector("#relay-guidance");
+  const timingFeedback = document.querySelector("#timing-feedback");
+  const timingWord = document.querySelector("#timing-word");
+  const timingDetail = document.querySelector("#timing-detail");
 
-  if (!canvas || !context || !shardCounter || !timeCounter || !menu || !startButton || !menuButton || !instructionsButton || !instructionsDialog || !dialogStartButton || !rhythmToggle || !rhythmLights || !rhythmCount || !rhythmStatus || !relayGuidance) {
+  if (!canvas || !context || !shardCounter || !timeCounter || !menu || !startButton || !menuButton || !instructionsButton || !instructionsDialog || !dialogStartButton || !rhythmToggle || !rhythmLights || !rhythmCount || !rhythmStatus || !relayGuidance || !timingFeedback || !timingWord || !timingDetail) {
     throw new Error("The game canvas or HUD could not be initialized.");
   }
 
@@ -123,6 +126,7 @@
   const tempo = 96;
   const beatDuration = 60000 / tempo;
   const activationWindow = 180;
+  const perfectWindow = 55;
   const beatLamps = Array.from(rhythmLights.querySelectorAll(".rhythm-light"));
   let rhythmActive = false;
   let soundEnabled = true;
@@ -134,6 +138,7 @@
   let relayFeedbackUntil = 0;
   let relaySequenceIndex = 0;
   let nextRequiredBeatNumber = 0;
+  let timingFeedbackTimer = null;
 
   function updateSoundButton() {
     rhythmToggle.setAttribute("aria-pressed", String(soundEnabled));
@@ -249,20 +254,36 @@
     relayFeedbackUntil = holdMs > 0 ? performance.now() + holdMs : 0;
   }
 
+  function showTimingFeedback(grade, detail) {
+    timingWord.textContent = `${grade.toUpperCase()}!`;
+    timingDetail.textContent = detail;
+    timingFeedback.classList.remove("perfect", "good", "missed", "is-visible");
+    void timingFeedback.offsetWidth;
+    timingFeedback.classList.add(grade, "is-visible");
+    if (timingFeedbackTimer !== null) window.clearTimeout(timingFeedbackTimer);
+    timingFeedbackTimer = window.setTimeout(() => {
+      timingFeedback.classList.remove("is-visible");
+      timingFeedbackTimer = null;
+    }, 1050);
+  }
+
   function attemptRelayActivation(timestamp = performance.now()) {
     if (gameState !== "playing") return;
     const relay = relays.find((entry) => entry.id === targetRelayId);
     if (!relay) {
+      showTimingFeedback("missed", "SELECT A RELAY TO BEGIN");
       setRelayGuidance("CLICK A RELAY TO SET A TARGET", "", 900);
       return;
     }
 
     const distance = Math.hypot(player.x - relay.x * width, player.y - relay.y * height);
     if (distance > 42) {
+      showTimingFeedback("missed", "MOVE CLOSER TO THE TARGET RELAY");
       setRelayGuidance(`APPROACH ${relay.id.toUpperCase()} RELAY`, "", 900);
       return;
     }
     if (relay.activated) {
+      showTimingFeedback("missed", "RELAY ALREADY SYNCED");
       setRelayGuidance(`${relay.id.toUpperCase()} RELAY IS ALREADY SYNCED`, "success", 1100);
       return;
     }
@@ -283,6 +304,8 @@
       return;
     }
 
+    const grade = beatPhase <= perfectWindow ? "perfect" : "good";
+    showTimingFeedback(grade, `${relay.id.toUpperCase()} RELAY · STEP ${relaySequenceIndex + 1}/3`);
     relay.activated = true;
     player.pigment = relay.pigment;
     targetRelayId = null;
@@ -304,6 +327,7 @@
   }
 
   function resetRelaySequence(message) {
+    showTimingFeedback("missed", message);
     for (const relay of relays) relay.activated = false;
     relaySequenceIndex = 0;
     nextRequiredBeatNumber = 0;

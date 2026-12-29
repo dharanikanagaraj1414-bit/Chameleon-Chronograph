@@ -312,6 +312,81 @@ body.is-playing .game-frame canvas {
   text-align: right;
 }
 
+.timing-feedback {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  left: 50%;
+  min-width: 154px;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 11px 16px 10px;
+  border: 1px solid currentColor;
+  border-radius: 9px;
+  background: rgba(13, 35, 31, 0.88);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.24);
+  opacity: 0;
+  pointer-events: none;
+  text-align: center;
+  transform: translate(-50%, -50%) scale(0.82);
+}
+
+.timing-feedback.is-visible {
+  animation: timing-judgement 1050ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+
+.timing-feedback.perfect {
+  color: #e5ffa0;
+  box-shadow: 0 0 26px rgba(211, 237, 136, 0.38), 0 8px 30px rgba(0, 0, 0, 0.24);
+}
+
+.timing-feedback.good {
+  color: #8df3d7;
+  box-shadow: 0 0 24px rgba(117, 240, 212, 0.3), 0 8px 30px rgba(0, 0, 0, 0.24);
+}
+
+.timing-feedback.missed {
+  color: #ff9a9e;
+  box-shadow: 0 0 24px rgba(255, 115, 129, 0.24), 0 8px 30px rgba(0, 0, 0, 0.24);
+}
+
+.timing-feedback strong {
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.timing-feedback span {
+  color: #d7e3cb;
+  font-family: "DM Mono", monospace;
+  font-size: 8px;
+  letter-spacing: 0.09em;
+}
+
+@keyframes timing-judgement {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -44%) scale(0.82);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.05);
+  }
+  28% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  76% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -58%) scale(0.96);
+  }
+}
+
 .game-footer {
   min-height: 64px;
   display: flex;
@@ -1015,5 +1090,11 @@ body.is-playing .game-frame canvas {
   *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .timing-feedback.is-visible {
+    animation: none;
+    opacity: 1;
+    transform: translate(-50%, -50%);
   }
 }
