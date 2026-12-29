@@ -120,11 +120,28 @@
       floor: ["46, 99, 94", "12, 37, 49"],
       leaves: ["#285b61", "#34747a", "#518b82"],
     },
+    chroma: {
+      sky: ["#102d3a", "#376f67", "#172f36"],
+      sunlight: "151, 236, 202",
+      trees: "8, 34, 41",
+      ridge: "20, 65, 58",
+      floor: ["61, 108, 76", "14, 40, 44"],
+      leaves: ["#236256", "#3e826d", "#74a679"],
+    },
+    prism: {
+      sky: ["#282744", "#66547f", "#232f45"],
+      sunlight: "212, 169, 255",
+      trees: "26, 22, 47",
+      ridge: "54, 50, 78",
+      floor: ["101, 65, 110", "34, 33, 57"],
+      leaves: ["#4c4a78", "#795e9c", "#9f84b7"],
+    },
   };
   const biomePairs = {
     canopy: { east: "moonlit", names: ["VERDANT CANOPY", "MOONLIT GROVE"] },
     ruins: { east: "canopy", names: ["SUNKEN RUINS", "VERDANT CANOPY"] },
     moonlit: { east: "ruins", names: ["MOONLIT GROVE", "SUNKEN RUINS"] },
+    chroma: { east: "prism", names: ["CHROMA CANOPY", "PRISM TIDEBREAK"] },
   };
   let width = 0;
   let height = 0;
@@ -936,6 +953,128 @@
     context.restore();
   }
 
+  function getCubicPoint(progress, points) {
+    const [start, control1, control2, end] = points;
+    const inverse = 1 - progress;
+    const startWeight = inverse ** 3;
+    const control1Weight = 3 * inverse ** 2 * progress;
+    const control2Weight = 3 * inverse * progress ** 2;
+    const endWeight = progress ** 3;
+    return {
+      x: start.x * startWeight + control1.x * control1Weight + control2.x * control2Weight + end.x * endWeight,
+      y: start.y * startWeight + control1.y * control1Weight + control2.y * control2Weight + end.y * endWeight,
+    };
+  }
+
+  function drawFinalStageVines(time) {
+    if (selectedLevel !== "chroma") return;
+    const tide = getTide(time);
+    const flowProgress = tide.direction > 0 ? tide.progress : 1 - tide.progress;
+    const lanes = [
+      {
+        color: "#ff9bc4",
+        phase: 0.4,
+        points: [[0.04, 0.61], [0.15, 0.42], [0.34, 0.73], [0.49, 0.48]],
+      },
+      {
+        color: "#c4a0ff",
+        phase: 2.5,
+        points: [[0.55, 0.48], [0.69, 0.24], [0.82, 0.71], [0.97, 0.58]],
+      },
+    ];
+
+    context.save();
+    for (const lane of lanes) {
+      const points = lane.points.map(([x, y]) => ({ x: x * width, y: y * height }));
+      context.beginPath();
+      context.moveTo(points[0].x, points[0].y);
+      context.bezierCurveTo(points[1].x, points[1].y, points[2].x, points[2].y, points[3].x, points[3].y);
+      context.lineCap = "round";
+      context.strokeStyle = "rgba(8, 24, 30, 0.78)";
+      context.lineWidth = 9;
+      context.stroke();
+      context.strokeStyle = lane.color;
+      context.globalAlpha = 0.38 + tide.progress * 0.24;
+      context.shadowColor = lane.color;
+      context.shadowBlur = 9 + tide.progress * 5;
+      context.lineWidth = 2.5;
+      context.setLineDash([5, 9]);
+      context.lineDashOffset = -time * 18 * tide.direction;
+      context.stroke();
+      context.setLineDash([]);
+      context.shadowBlur = 0;
+      context.globalAlpha = 0.72;
+
+      for (const leafProgress of [0.28, 0.72]) {
+        const leaf = getCubicPoint(leafProgress, points);
+        drawLeaf(leaf.x, leaf.y, 0.34, leafProgress < 0.5 ? 1 : -1, lane.color, Math.sin(time + lane.phase) * 0.08);
+      }
+
+      const flow = getCubicPoint(flowProgress, points);
+      context.globalAlpha = 0.9;
+      context.fillStyle = lane.color;
+      context.shadowColor = lane.color;
+      context.shadowBlur = 14;
+      context.beginPath();
+      context.arc(flow.x, flow.y, 3.2, 0, Math.PI * 2);
+      context.fill();
+      context.shadowBlur = 0;
+    }
+    context.restore();
+  }
+
+  function drawCamouflagedPredators(time) {
+    if (selectedLevel !== "chroma") return;
+    const tide = getTide(time);
+    const pressure = predatorPressure / predatorPressureLimit;
+    const tideReveal = (Math.sin(tide.progress * Math.PI * 2 + time * 0.12) + 1) * 0.5;
+    const predators = [
+      { x: 0.29, y: 0.3, phase: 0.8, zone: "chroma", eyes: "#d8ffc5", scale: 1 },
+      { x: 0.73, y: 0.32, phase: 3.2, zone: "prism", eyes: "#ecd4ff", scale: 0.92 },
+    ];
+
+    for (const predator of predators) {
+      const palette = levels[predator.zone];
+      const x = (predator.x + Math.sin(time * 0.22 + predator.phase) * 0.012) * width;
+      const y = (predator.y + Math.cos(time * 0.27 + predator.phase) * 0.009) * height;
+      const silhouetteAlpha = 0.1 + pressure * 0.19 + tideReveal * 0.045;
+      context.save();
+      context.translate(x, y);
+      context.scale(predator.scale, predator.scale);
+      context.globalAlpha = silhouetteAlpha;
+      context.fillStyle = `rgb(${palette.trees})`;
+      context.beginPath();
+      context.moveTo(-26, 10);
+      context.quadraticCurveTo(-35, 1, -25, -8);
+      context.lineTo(-16, -6);
+      context.quadraticCurveTo(-11, -18, 0, -12);
+      context.quadraticCurveTo(11, -18, 16, -6);
+      context.lineTo(25, -8);
+      context.quadraticCurveTo(35, 1, 26, 10);
+      context.quadraticCurveTo(2, 18, -26, 10);
+      context.fill();
+
+      context.globalAlpha = silhouetteAlpha * 0.65;
+      context.fillStyle = palette.leaves[1];
+      for (const patch of [[-17, 5, 7], [0, 9, 8], [17, 4, 6]]) {
+        context.beginPath();
+        context.ellipse(patch[0], patch[1], patch[2], 3, patch[0] * 0.025, 0, Math.PI * 2);
+        context.fill();
+      }
+
+      context.globalAlpha = 0.08 + pressure * 0.48 + tideReveal * 0.08;
+      context.fillStyle = predator.eyes;
+      context.shadowColor = predator.eyes;
+      context.shadowBlur = 4 + pressure * 9;
+      for (const eyeOffset of [-8, 8]) {
+        context.beginPath();
+        context.ellipse(eyeOffset, -2, 2.1, 1.1, 0, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.restore();
+    }
+  }
+
   function drawPredatorEyes(time) {
     const eyes = [
       { x: 0.065, y: 0.46, spacing: 8, color: "#ffc46f", phase: 0.4 },
@@ -1263,6 +1402,8 @@
     updateRhythmVisuals(timestamp);
     updateTideStatus(elapsed);
     drawJungle(elapsed);
+    drawFinalStageVines(elapsed);
+    drawCamouflagedPredators(elapsed);
     drawPredatorEyes(elapsed);
     drawForegroundFoliage(elapsed);
     drawGlowPlants(elapsed);

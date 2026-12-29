@@ -32,7 +32,7 @@
       </header>
 
       <section class="game-frame" aria-label="Game area">
-        <canvas id="game-canvas" tabindex="0" aria-label="A mysterious jungle with moving relay nodes. Repeat Bloom on Ebb then Orchid on Flood three times for six timed hits. Bloom pulses every 2 beats; Orchid every 3. Each missed activation raises predator pressure; complete all six hits before five misses.">
+        <canvas id="game-canvas" tabindex="0" aria-label="A mysterious jungle with moving relay nodes. Repeat Bloom on Ebb then Orchid on Flood three times for six timed hits. Bloom pulses every 2 beats; Orchid every 3. Each missed activation raises predator pressure; complete all six hits before it peaks. The final Chroma Wilds path adds split glowing lanes, tide-driven vine flows, and camouflaged predators.">
           Your browser does not support HTML canvas.
         </canvas>
         <div class="canvas-badge" aria-hidden="true">
@@ -114,7 +114,7 @@
           <section class="level-picker" aria-labelledby="level-title">
             <div class="level-heading">
               <div>
-                <p class="section-index">CHOOSE YOUR PATH <span>— 03 WORLDS</span></p>
+                <p class="section-index">CHOOSE YOUR PATH <span>— 04 WORLDS</span></p>
                 <h3 id="level-title">Where to, explorer?</h3>
               </div>
               <span class="level-compass" aria-hidden="true">N<br>✣</span>
@@ -135,8 +135,13 @@
                 <span class="level-copy"><strong>Moonlit Grove</strong><small>Where the fireflies glow</small></span>
                 <span class="level-check" aria-hidden="true">✓</span>
               </button>
+              <button class="level-option" type="button" role="radio" aria-checked="false" data-level="chroma">
+                <span class="level-art chroma-art" aria-hidden="true"><span>04</span></span>
+                <span class="level-copy"><strong>Chroma Wilds</strong><small>Split lanes · hidden hunters</small></span>
+                <span class="level-check" aria-hidden="true">✓</span>
+              </button>
             </div>
-            <p class="level-hint"><span aria-hidden="true">✧</span> Each path has its own kind of magic.</p>
+            <p class="level-hint"><span aria-hidden="true">✧</span> Final path: split lanes, shifting tides, and camouflaged predators.</p>
           </section>
         </div>
         <div class="menu-bottomline">

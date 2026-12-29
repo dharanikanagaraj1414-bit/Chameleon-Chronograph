@@ -885,6 +885,13 @@ body.is-playing .game-frame canvas {
     linear-gradient(145deg, #446d78, #1a3444 75%);
 }
 
+.chroma-art {
+  background:
+    radial-gradient(ellipse at 29% 42%, rgba(117, 240, 212, 0.52), transparent 28%),
+    radial-gradient(ellipse at 75% 62%, rgba(196, 160, 255, 0.5), transparent 30%),
+    linear-gradient(145deg, #254f53, #282844 76%);
+}
+
 .level-copy {
   min-width: 0;
   display: grid;
