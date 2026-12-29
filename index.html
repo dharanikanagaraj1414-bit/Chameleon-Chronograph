@@ -32,7 +32,7 @@
       </header>
 
       <section class="game-frame" aria-label="Game area">
-        <canvas id="game-canvas" tabindex="0" aria-label="Two connected jungle biomes with glowing plants and a vine-linked relay path. Move the chameleon between zones, collect chronoshards, and activate the three relays in sequence on the indicated beat.">
+        <canvas id="game-canvas" tabindex="0" aria-label="Two connected jungle biomes with two independent relay targets. Synchronize Bloom on beat 1 and Orchid on beat 3 in either order; a successful target stays synchronized if you miss the other.">
           Your browser does not support HTML canvas.
         </canvas>
         <div class="canvas-badge" aria-hidden="true">
@@ -150,7 +150,7 @@
       <div class="instruction-row"><span class="instruction-key">W A S D</span><span>Move around the jungle</span></div>
       <div class="instruction-row"><span class="instruction-key">← ↑ ↓ →</span><span>Or use the arrow keys</span></div>
       <div class="instruction-row"><span class="instruction-key">MOUSE</span><span>Click a spot to move there; click a shard to collect it</span></div>
-      <div class="instruction-row"><span class="instruction-key">RELAYS</span><span>Sync Bloom, Lagoon, then Orchid in order, one per bar on beats 1, 2, and 3</span></div>
+      <div class="instruction-row"><span class="instruction-key">RELAYS</span><span>Sync Bloom on beat 1 and Orchid on beat 3 in either order; each stays synced if you miss the other</span></div>
       <div class="instruction-row"><span class="instruction-key">SYNC</span><span>Use E/Space or tap the nearby target during its glowing beat window</span></div>
       <div class="instruction-row"><span class="instruction-key">TOUCH</span><span>Use the on-screen arrows on mobile</span></div>
       <button class="start-button dialog-start" id="dialog-start-button" type="button"><span>Sounds lovely</span><span class="button-arrow" aria-hidden="true">↗</span></button>
@@ -162,7 +162,7 @@
         <p class="menu-kicker"><span>✳</span> CHRONOGRAPH SYNCHRONIZED</p>
         <p class="victory-level">LEVEL 1 COMPLETE</p>
         <h2 id="victory-title">Victory!</h2>
-        <p class="victory-copy">Bloom, Lagoon, and Orchid are beating as one. The jungle is back in rhythm.</p>
+        <p class="victory-copy">Bloom and Orchid are beating as one. The jungle is back in rhythm.</p>
         <div class="victory-stats">
           <div><span>JUNGLE TIME</span><strong id="victory-time">00:00</strong></div>
           <div><span>CHRONOSHARDS</span><strong id="victory-shards">00</strong></div>
