@@ -15,9 +15,66 @@
   }
 
   const keys = new Set();
-  const player = { x: 0, y: 0, vx: 0, vy: 0, facing: 1, speed: 245 };
+  const pigments = {
+    canopy: {
+      bodyStart: "#a9df6c",
+      bodyMid: "#86c85c",
+      bodyEnd: "#62a94d",
+      body: "#87c95f",
+      belly: "#a8db71",
+      eye: "#c9ec83",
+      tail: "#8bc763",
+      limb: "#6eaf53",
+      foot: "#8bc763",
+      mark: "rgba(46, 103, 55, 0.55)",
+    },
+    bloom: {
+      bodyStart: "#ffd1e1",
+      bodyMid: "#ed8db6",
+      bodyEnd: "#b84f86",
+      body: "#e58ab3",
+      belly: "#ffc7da",
+      eye: "#ffe0eb",
+      tail: "#ef9abd",
+      limb: "#c86b98",
+      foot: "#f3a5c5",
+      mark: "rgba(111, 43, 76, 0.55)",
+    },
+    lagoon: {
+      bodyStart: "#b5fff0",
+      bodyMid: "#67d2bf",
+      bodyEnd: "#278e8c",
+      body: "#58bdad",
+      belly: "#a0eadc",
+      eye: "#c5fff3",
+      tail: "#70d6c6",
+      limb: "#399f92",
+      foot: "#74dcca",
+      mark: "rgba(27, 86, 86, 0.55)",
+    },
+    orchid: {
+      bodyStart: "#e6d7ff",
+      bodyMid: "#ad91ec",
+      bodyEnd: "#7054af",
+      body: "#9e7de2",
+      belly: "#d1baff",
+      eye: "#eee5ff",
+      tail: "#b09be7",
+      limb: "#8066bd",
+      foot: "#b49cea",
+      mark: "rgba(69, 48, 113, 0.55)",
+    },
+  };
+  const player = { x: 0, y: 0, vx: 0, vy: 0, facing: 1, speed: 245, pigment: pigments.canopy, relayId: null };
   const shards = [];
   const particles = [];
+  const relays = [
+    { id: "bloom", x: 0.17, y: 0.48, color: "#ff9bc4", glow: "255, 155, 196", pigment: pigments.bloom, phase: 0.3 },
+    { id: "lagoon", x: 0.4, y: 0.34, color: "#75f0d4", glow: "117, 240, 212", pigment: pigments.lagoon, phase: 1.8 },
+    { id: "orchid", x: 0.66, y: 0.53, color: "#c4a0ff", glow: "196, 160, 255", pigment: pigments.orchid, phase: 3.2 },
+    { id: "canopy", x: 0.84, y: 0.39, color: "#e2f583", glow: "226, 245, 131", pigment: pigments.canopy, phase: 4.7 },
+  ];
+  const relayLinks = [[0, 1], [1, 2], [2, 3], [3, 0]];
   const levels = {
     canopy: {
       sky: ["#173d3a", "#39704f", "#173e32"],
@@ -113,6 +170,88 @@
     context.quadraticCurveTo(29, -5, 58, -5);
     context.stroke();
     context.restore();
+  }
+
+  function drawRelayNetwork(time) {
+    for (const [fromIndex, toIndex] of relayLinks) {
+      const from = relays[fromIndex];
+      const to = relays[toIndex];
+      const startX = from.x * width;
+      const startY = from.y * height;
+      const endX = to.x * width;
+      const endY = to.y * height;
+      const dx = endX - startX;
+      const dy = endY - startY;
+      const bend = Math.sin(time * 0.8 + from.phase) * 9;
+      const control1X = startX + dx * 0.32 - dy * 0.12 + bend;
+      const control1Y = startY + dy * 0.32 + dx * 0.12;
+      const control2X = startX + dx * 0.68 + dy * 0.1 - bend;
+      const control2Y = startY + dy * 0.68 - dx * 0.1;
+
+      context.save();
+      context.lineCap = "round";
+      context.beginPath();
+      context.moveTo(startX, startY);
+      context.bezierCurveTo(control1X, control1Y, control2X, control2Y, endX, endY);
+      context.strokeStyle = "rgba(13, 46, 36, 0.82)";
+      context.lineWidth = 9;
+      context.stroke();
+      const vineGradient = context.createLinearGradient(startX, startY, endX, endY);
+      vineGradient.addColorStop(0, from.color);
+      vineGradient.addColorStop(0.5, "#a9e77f");
+      vineGradient.addColorStop(1, to.color);
+      context.strokeStyle = vineGradient;
+      context.globalAlpha = 0.88;
+      context.lineWidth = 3.5;
+      context.shadowColor = from.color;
+      context.shadowBlur = 8;
+      context.stroke();
+      context.restore();
+
+      for (const t of [0.28, 0.72]) {
+        const x = startX * (1 - t) + endX * t;
+        const y = startY * (1 - t) + endY * t;
+        const sway = Math.sin(time * 1.4 + from.phase + t) * 0.12;
+        drawLeaf(x, y, 0.31, t < 0.5 ? 1 : -1, t < 0.5 ? from.color : to.color, sway - 0.55);
+      }
+    }
+
+    for (const relay of relays) {
+      const x = relay.x * width;
+      const y = relay.y * height;
+      const activated = relay.activatedUntil > time;
+      const pulse = 1 + (Math.sin(time * 3 + relay.phase) + 1) * 0.12;
+      const radius = 13 * pulse;
+      const glowRadius = (activated ? 54 : 38) * pulse;
+      const glow = context.createRadialGradient(x, y, 2, x, y, glowRadius);
+      glow.addColorStop(0, `rgba(${relay.glow}, ${activated ? 0.62 : 0.44})`);
+      glow.addColorStop(1, `rgba(${relay.glow}, 0)`);
+      context.fillStyle = glow;
+      context.beginPath();
+      context.arc(x, y, glowRadius, 0, Math.PI * 2);
+      context.fill();
+
+      context.save();
+      context.shadowColor = relay.color;
+      context.shadowBlur = 18;
+      context.fillStyle = "rgba(12, 39, 34, 0.92)";
+      context.strokeStyle = relay.color;
+      context.lineWidth = 2;
+      context.beginPath();
+      context.arc(x, y, radius, 0, Math.PI * 2);
+      context.fill();
+      context.stroke();
+      context.shadowBlur = 0;
+      context.fillStyle = relay.color;
+      context.beginPath();
+      context.arc(x, y, 5.2 * pulse, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = "rgba(255, 255, 235, 0.9)";
+      context.beginPath();
+      context.arc(x - 1.5, y - 2, 1.8, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+    }
   }
 
   function drawJungle(time) {
@@ -258,6 +397,7 @@
 
   function drawChameleon(time) {
     const movement = Math.hypot(player.vx, player.vy);
+    const pigment = player.pigment;
     const moving = movement > 12;
     const gait = moving ? Math.sin(time * 13) : Math.sin(time * 2.4) * 0.12;
     const bob = moving ? Math.abs(Math.sin(time * 13)) * 2.2 : Math.sin(time * 2.4) * 0.8;
@@ -276,7 +416,7 @@
     context.rotate(Math.max(-0.13, Math.min(0.13, player.vy / player.speed * 0.13)));
     context.scale(player.facing, 1);
 
-    context.strokeStyle = "#8bc763";
+    context.strokeStyle = pigment.tail;
     context.lineWidth = 8.5;
     context.lineCap = "round";
     context.beginPath();
@@ -287,41 +427,41 @@
 
     for (const [legX, phase] of [[-14, 0], [12, Math.PI]]) {
       const step = moving ? Math.sin(time * 13 + phase) * 4.5 : 0;
-      context.strokeStyle = "#6eaf53";
+      context.strokeStyle = pigment.limb;
       context.lineWidth = 4;
       context.beginPath();
       context.moveTo(legX, 9);
       context.quadraticCurveTo(legX + step * 0.5, 14, legX + step, 17);
       context.stroke();
-      context.fillStyle = "#8bc763";
+      context.fillStyle = pigment.foot;
       context.beginPath();
       context.ellipse(legX + step, 18, 5, 3, 0, 0, Math.PI * 2);
       context.fill();
     }
 
     const body = context.createLinearGradient(-17, -13, 20, 20);
-    body.addColorStop(0, "#a9df6c");
-    body.addColorStop(0.48, "#86c85c");
-    body.addColorStop(1, "#62a94d");
+    body.addColorStop(0, pigment.bodyStart);
+    body.addColorStop(0.48, pigment.bodyMid);
+    body.addColorStop(1, pigment.bodyEnd);
     context.fillStyle = body;
     context.beginPath();
     context.ellipse(0, 3, 27, 17, 0, 0, Math.PI * 2);
     context.fill();
-    context.fillStyle = "#a8db71";
+    context.fillStyle = pigment.belly;
     context.beginPath();
     context.ellipse(2, 10, 17, 8, 0, 0, Math.PI * 2);
     context.fill();
 
-    context.fillStyle = "#87c95f";
+    context.fillStyle = pigment.body;
     context.beginPath();
     context.ellipse(18, -9, 15, 13, 0, 0, Math.PI * 2);
     context.fill();
-    context.fillStyle = "#8aca61";
+    context.fillStyle = pigment.body;
     context.beginPath();
     context.ellipse(29, -6, 9, 6, 0.08, 0, Math.PI * 2);
     context.fill();
 
-    context.fillStyle = "#c9ec83";
+    context.fillStyle = pigment.eye;
     context.beginPath();
     context.ellipse(22, -16, 8, blink ? 1.5 : 8, 0, 0, Math.PI * 2);
     context.fill();
@@ -337,7 +477,7 @@
       context.fill();
     }
 
-    context.fillStyle = "rgba(46, 103, 55, 0.55)";
+    context.fillStyle = pigment.mark;
     for (const spot of [[-10, -1], [1, -7], [5, 4], [-3, 7]]) {
       context.beginPath();
       context.arc(spot[0], spot[1], 2.1, 0, Math.PI * 2);
@@ -352,7 +492,7 @@
     context.restore();
   }
 
-  function burst(x, y) {
+  function burst(x, y, color = "#eaff9b") {
     for (let index = 0; index < 10; index += 1) {
       const angle = (Math.PI * 2 * index) / 10;
       particles.push({
@@ -361,6 +501,7 @@
         vx: Math.cos(angle) * (35 + Math.random() * 45),
         vy: Math.sin(angle) * (35 + Math.random() * 45),
         life: 0.55,
+        color,
       });
     }
   }
@@ -376,7 +517,7 @@
         continue;
       }
       context.globalAlpha = Math.min(particle.life * 2, 1);
-      context.fillStyle = "#eaff9b";
+      context.fillStyle = particle.color;
       context.beginPath();
       context.arc(particle.x, particle.y, 2.2, 0, Math.PI * 2);
       context.fill();
@@ -429,6 +570,22 @@
       player.vy = 0;
     }
 
+    let nearbyRelay = null;
+    for (const relay of relays) {
+      const distance = Math.hypot(player.x - relay.x * width, player.y - relay.y * height);
+      if (distance < 34) {
+        nearbyRelay = relay;
+        if (player.relayId !== relay.id) {
+          player.pigment = relay.pigment;
+          player.relayId = relay.id;
+          relay.activatedUntil = elapsed + 1.5;
+          burst(relay.x * width, relay.y * height, relay.color);
+        }
+        break;
+      }
+    }
+    if (!nearbyRelay) player.relayId = null;
+
     for (let index = shards.length - 1; index >= 0; index -= 1) {
       const shard = shards[index];
       if (Math.hypot(player.x - shard.x, player.y - shard.y) < 34) {
@@ -448,6 +605,7 @@
     lastFrame = timestamp;
     if (gameState === "playing") update(delta);
     drawJungle(elapsed);
+    drawRelayNetwork(elapsed);
     for (const shard of shards) drawShard(shard, elapsed);
     drawMoveTarget(elapsed);
     drawChameleon(elapsed);
@@ -474,10 +632,11 @@
     const bounds = canvas.getBoundingClientRect();
     const targetX = ((event.clientX - bounds.left) / bounds.width) * width;
     const targetY = ((event.clientY - bounds.top) / bounds.height) * height;
+    const clickedRelay = relays.find((relay) => Math.hypot(relay.x * width - targetX, relay.y * height - targetY) < 27);
     const clickedShard = shards.find((shard) => Math.hypot(shard.x - targetX, shard.y - targetY) < 25);
     moveTarget = {
-      x: Math.min(Math.max(clickedShard ? clickedShard.x : targetX, 44), width - 44),
-      y: Math.min(Math.max(clickedShard ? clickedShard.y : targetY, 30), height - 34),
+      x: Math.min(Math.max(clickedRelay ? clickedRelay.x * width : clickedShard ? clickedShard.x : targetX, 44), width - 44),
+      y: Math.min(Math.max(clickedRelay ? clickedRelay.y * height : clickedShard ? clickedShard.y : targetY, 30), height - 34),
     };
     keys.clear();
   });
@@ -514,7 +673,10 @@
     player.y = height * 0.62;
     player.vx = 0;
     player.vy = 0;
+    player.pigment = pigments.canopy;
+    player.relayId = null;
     moveTarget = null;
+    for (const relay of relays) relay.activatedUntil = 0;
     shards.length = 0;
     particles.length = 0;
     for (let index = 0; index < 3; index += 1) shards.push(createShard());
