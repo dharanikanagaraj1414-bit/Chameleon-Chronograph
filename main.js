@@ -13,8 +13,9 @@
   const rhythmLights = document.querySelector("#rhythm-lights");
   const rhythmCount = document.querySelector("#rhythm-count");
   const rhythmStatus = document.querySelector("#rhythm-status");
+  const relayGuidance = document.querySelector("#relay-guidance");
 
-  if (!canvas || !context || !shardCounter || !timeCounter || !menu || !startButton || !menuButton || !instructionsButton || !instructionsDialog || !dialogStartButton || !rhythmToggle || !rhythmLights || !rhythmCount || !rhythmStatus) {
+  if (!canvas || !context || !shardCounter || !timeCounter || !menu || !startButton || !menuButton || !instructionsButton || !instructionsDialog || !dialogStartButton || !rhythmToggle || !rhythmLights || !rhythmCount || !rhythmStatus || !relayGuidance) {
     throw new Error("The game canvas or HUD could not be initialized.");
   }
 
@@ -69,7 +70,7 @@
       mark: "rgba(69, 48, 113, 0.55)",
     },
   };
-  const player = { x: 0, y: 0, vx: 0, vy: 0, facing: 1, speed: 245, pigment: pigments.canopy, relayId: null };
+  const player = { x: 0, y: 0, vx: 0, vy: 0, facing: 1, speed: 245, pigment: pigments.canopy };
   const shards = [];
   const particles = [];
   const relays = [
@@ -122,6 +123,7 @@
   let moveTarget = null;
   const tempo = 96;
   const beatDuration = 60000 / tempo;
+  const activationWindow = 180;
   const beatLamps = Array.from(rhythmLights.querySelectorAll(".rhythm-light"));
   let rhythmActive = false;
   let soundEnabled = true;
@@ -129,6 +131,8 @@
   let nextAudioBeat = 0;
   let audioContext = null;
   let audioScheduler = null;
+  let targetRelayId = null;
+  let relayFeedbackUntil = 0;
 
   function updateSoundButton() {
     rhythmToggle.setAttribute("aria-pressed", String(soundEnabled));
@@ -223,14 +227,93 @@
     const beatNumber = Math.floor((timestamp - rhythmOrigin) / beatDuration);
     const currentBeat = beatNumber % beatLamps.length;
     const phase = ((timestamp - rhythmOrigin) % beatDuration) / beatDuration;
+    const windowOpen = currentBeat === 0 && phase * beatDuration <= activationWindow;
     beatLamps.forEach((lamp, index) => {
       const active = index === currentBeat;
       lamp.classList.toggle("is-lit", active);
-      lamp.classList.toggle("is-downbeat", active && currentBeat === 0);
+      lamp.classList.toggle("is-downbeat", active && windowOpen);
     });
     rhythmCount.textContent = `BEAT ${String(currentBeat + 1).padStart(2, "0")} / 04`;
-    rhythmLights.setAttribute("aria-label", `Beat ${currentBeat + 1} of 4${currentBeat === 0 ? ", downbeat" : ""}`);
+    rhythmLights.setAttribute("aria-label", `Beat ${currentBeat + 1} of 4${windowOpen ? ", relay activation window" : ""}`);
     rhythmLights.style.setProperty("--beat-intensity", String(1 - phase * 0.65));
+  }
+
+  function setRelayGuidance(message, state = "", holdMs = 0) {
+    if (relayGuidance.textContent !== message) relayGuidance.textContent = message;
+    relayGuidance.classList.toggle("is-ready", state === "ready");
+    relayGuidance.classList.toggle("is-success", state === "success");
+    relayFeedbackUntil = holdMs > 0 ? performance.now() + holdMs : 0;
+  }
+
+  function attemptRelayActivation(timestamp = performance.now()) {
+    if (gameState !== "playing") return;
+    const relay = relays.find((entry) => entry.id === targetRelayId);
+    if (!relay) {
+      setRelayGuidance("CLICK A RELAY TO SET A TARGET", "", 900);
+      return;
+    }
+
+    const distance = Math.hypot(player.x - relay.x * width, player.y - relay.y * height);
+    if (distance > 42) {
+      setRelayGuidance(`APPROACH ${relay.id.toUpperCase()} RELAY`, "", 900);
+      return;
+    }
+    if (relay.activated) {
+      setRelayGuidance(`${relay.id.toUpperCase()} RELAY IS ALREADY SYNCED`, "success", 1100);
+      return;
+    }
+
+    const elapsedRhythm = timestamp - rhythmOrigin;
+    const currentBeat = Math.floor(elapsedRhythm / beatDuration);
+    const beatPhase = elapsedRhythm - currentBeat * beatDuration;
+    const isDownbeat = currentBeat >= 0 && currentBeat % 4 === 0 && beatPhase <= activationWindow;
+    if (!rhythmActive || !isDownbeat) {
+      setRelayGuidance("MISSED — TRY AGAIN ON BEAT 1", "", 900);
+      return;
+    }
+
+    relay.activated = true;
+    player.pigment = relay.pigment;
+    targetRelayId = null;
+    moveTarget = null;
+    burst(relay.x * width, relay.y * height, relay.color);
+    setRelayGuidance(`${relay.id.toUpperCase()} RELAY SYNCED!`, "success", 1500);
+  }
+
+  function updateRelayTarget() {
+    let target = relays.find((relay) => relay.id === targetRelayId);
+    if (target?.activated) {
+      targetRelayId = null;
+      target = null;
+    }
+
+    if (!target) {
+      const nearest = relays
+        .filter((relay) => !relay.activated)
+        .map((relay) => ({
+          relay,
+          distance: Math.hypot(player.x - relay.x * width, player.y - relay.y * height),
+        }))
+        .filter((candidate) => candidate.distance <= 42)
+        .sort((a, b) => a.distance - b.distance)[0];
+      if (nearest) {
+        target = nearest.relay;
+        targetRelayId = target.id;
+      }
+    }
+
+    if (performance.now() < relayFeedbackUntil) return;
+    if (!target) {
+      setRelayGuidance("CLICK A RELAY TO SET A TARGET");
+      return;
+    }
+
+    const distance = Math.hypot(player.x - target.x * width, player.y - target.y * height);
+    if (distance <= 42) {
+      setRelayGuidance(`TARGET ${target.id.toUpperCase()} · PRESS E/SPACE ON BEAT 1`, "ready");
+    } else {
+      setRelayGuidance(`APPROACH ${target.id.toUpperCase()} RELAY`);
+    }
   }
 
   const leafClusters = [
@@ -388,12 +471,13 @@
     for (const relay of relays) {
       const x = relay.x * width;
       const y = relay.y * height;
-      const activated = relay.activatedUntil > time;
+      const activated = relay.activated === true;
+      const targeted = relay.id === targetRelayId;
       const pulse = 1 + (Math.sin(time * 3 + relay.phase) + 1) * 0.12;
       const radius = 13 * pulse;
-      const glowRadius = (activated ? 54 : 38) * pulse;
+      const glowRadius = (activated ? 54 : targeted ? 48 : 38) * pulse;
       const glow = context.createRadialGradient(x, y, 2, x, y, glowRadius);
-      glow.addColorStop(0, `rgba(${relay.glow}, ${activated ? 0.62 : 0.44})`);
+      glow.addColorStop(0, `rgba(${relay.glow}, ${activated || targeted ? 0.62 : 0.44})`);
       glow.addColorStop(1, `rgba(${relay.glow}, 0)`);
       context.fillStyle = glow;
       context.beginPath();
@@ -410,8 +494,15 @@
       context.arc(x, y, radius, 0, Math.PI * 2);
       context.fill();
       context.stroke();
+      if (targeted) {
+        context.strokeStyle = "rgba(255, 255, 235, 0.85)";
+        context.lineWidth = 1;
+        context.beginPath();
+        context.arc(x, y, radius + 6, 0, Math.PI * 2);
+        context.stroke();
+      }
       context.shadowBlur = 0;
-      context.fillStyle = relay.color;
+      context.fillStyle = activated ? "#fff6cb" : relay.color;
       context.beginPath();
       context.arc(x, y, 5.2 * pulse, 0, Math.PI * 2);
       context.fill();
@@ -739,21 +830,7 @@
       player.vy = 0;
     }
 
-    let nearbyRelay = null;
-    for (const relay of relays) {
-      const distance = Math.hypot(player.x - relay.x * width, player.y - relay.y * height);
-      if (distance < 34) {
-        nearbyRelay = relay;
-        if (player.relayId !== relay.id) {
-          player.pigment = relay.pigment;
-          player.relayId = relay.id;
-          relay.activatedUntil = elapsed + 1.5;
-          burst(relay.x * width, relay.y * height, relay.color);
-        }
-        break;
-      }
-    }
-    if (!nearbyRelay) player.relayId = null;
+    updateRelayTarget();
 
     for (let index = shards.length - 1; index >= 0; index -= 1) {
       const shard = shards[index];
@@ -786,8 +863,15 @@
 
   window.addEventListener("keydown", (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    const isInteractiveTarget = event.target instanceof Element
+      && event.target.closest("button, a, input, select, textarea");
+    if (isInteractiveTarget) return;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(key)) {
       event.preventDefault();
+    }
+    if (gameState === "playing" && (key === " " || key === "e")) {
+      if (!event.repeat) attemptRelayActivation(performance.now());
+      return;
     }
     keys.add(key);
   });
@@ -804,12 +888,35 @@
     const targetX = ((event.clientX - bounds.left) / bounds.width) * width;
     const targetY = ((event.clientY - bounds.top) / bounds.height) * height;
     const clickedRelay = relays.find((relay) => Math.hypot(relay.x * width - targetX, relay.y * height - targetY) < 27);
+    if (clickedRelay) {
+      keys.clear();
+      if (clickedRelay.activated) {
+        targetRelayId = null;
+        moveTarget = null;
+        setRelayGuidance(`${clickedRelay.id.toUpperCase()} RELAY IS ALREADY SYNCED`, "success", 1100);
+        return;
+      }
+
+      targetRelayId = clickedRelay.id;
+      const distance = Math.hypot(player.x - clickedRelay.x * width, player.y - clickedRelay.y * height);
+      if (distance <= 42) {
+        moveTarget = null;
+        attemptRelayActivation(performance.now());
+      } else {
+        moveTarget = { x: clickedRelay.x * width, y: clickedRelay.y * height };
+        setRelayGuidance(`APPROACH ${clickedRelay.id.toUpperCase()} RELAY`);
+      }
+      return;
+    }
+
     const clickedShard = shards.find((shard) => Math.hypot(shard.x - targetX, shard.y - targetY) < 25);
+    targetRelayId = null;
     moveTarget = {
-      x: Math.min(Math.max(clickedRelay ? clickedRelay.x * width : clickedShard ? clickedShard.x : targetX, 44), width - 44),
-      y: Math.min(Math.max(clickedRelay ? clickedRelay.y * height : clickedShard ? clickedShard.y : targetY, 30), height - 34),
+      x: Math.min(Math.max(clickedShard ? clickedShard.x : targetX, 44), width - 44),
+      y: Math.min(Math.max(clickedShard ? clickedShard.y : targetY, 30), height - 34),
     };
     keys.clear();
+    setRelayGuidance("CLICK A RELAY TO SET A TARGET");
   });
 
   document.querySelectorAll("[data-direction]").forEach((button) => {
@@ -845,21 +952,24 @@
     player.vx = 0;
     player.vy = 0;
     player.pigment = pigments.canopy;
-    player.relayId = null;
+    targetRelayId = null;
+    relayFeedbackUntil = 0;
     moveTarget = null;
-    for (const relay of relays) relay.activatedUntil = 0;
+    for (const relay of relays) relay.activated = false;
     shards.length = 0;
     particles.length = 0;
     for (let index = 0; index < 3; index += 1) shards.push(createShard());
     shardCounter.textContent = "00";
     timeCounter.textContent = "00:00";
     startRhythm();
+    canvas.focus();
   }
 
   function showMenu() {
     gameState = "menu";
     stopRhythm();
     keys.clear();
+    targetRelayId = null;
     moveTarget = null;
     menu.hidden = false;
     document.body.classList.remove("is-playing");

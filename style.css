@@ -279,6 +279,28 @@ body.is-playing .game-frame canvas {
   opacity: 0.65;
 }
 
+.relay-guidance {
+  display: block;
+  min-height: 9px;
+  margin-top: 7px;
+  color: #b8c9a9;
+  font-family: "DM Mono", monospace;
+  font-size: 7px;
+  letter-spacing: 0.03em;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.relay-guidance.is-ready {
+  color: #e8ffa0;
+  text-shadow: 0 0 8px rgba(232, 255, 160, 0.5);
+}
+
+.relay-guidance.is-success {
+  color: #8df3d7;
+  text-shadow: 0 0 8px rgba(117, 240, 212, 0.45);
+}
+
 .rhythm-status {
   display: block;
   min-height: 8px;

@@ -32,7 +32,7 @@
       </header>
 
       <section class="game-frame" aria-label="Game area">
-        <canvas id="game-canvas" aria-label="Peaceful chromatic jungle with glowing plants and a vine-linked relay path. Move the chameleon, collect chronoshards, and touch glowing relays to shift pigment.">
+        <canvas id="game-canvas" tabindex="0" aria-label="Peaceful chromatic jungle with glowing plants and a vine-linked relay path. Move the chameleon, collect chronoshards, and activate a targeted relay on beat one with E or Space.">
           Your browser does not support HTML canvas.
         </canvas>
         <div class="canvas-badge" aria-hidden="true">
@@ -54,6 +54,7 @@
             <span class="rhythm-count" id="rhythm-count">READY</span>
             <button class="rhythm-toggle" id="rhythm-toggle" type="button" aria-pressed="true">♫ SOUND ON</button>
           </div>
+          <span class="relay-guidance" id="relay-guidance" aria-live="polite">Reach a relay to sync its pigment</span>
           <span class="rhythm-status" id="rhythm-status" aria-live="polite"></span>
         </div>
       </section>
@@ -145,7 +146,7 @@
       <div class="instruction-row"><span class="instruction-key">W A S D</span><span>Move around the jungle</span></div>
       <div class="instruction-row"><span class="instruction-key">← ↑ ↓ →</span><span>Or use the arrow keys</span></div>
       <div class="instruction-row"><span class="instruction-key">MOUSE</span><span>Click a spot to move there; click a shard to collect it</span></div>
-      <div class="instruction-row"><span class="instruction-key">RELAYS</span><span>Touch a glowing relay to shift your chameleon's pigment</span></div>
+      <div class="instruction-row"><span class="instruction-key">RELAYS</span><span>Target a relay, then press E/Space or tap it on beat 1</span></div>
       <div class="instruction-row"><span class="instruction-key">TOUCH</span><span>Use the on-screen arrows on mobile</span></div>
       <button class="start-button dialog-start" id="dialog-start-button" type="button"><span>Sounds lovely</span><span class="button-arrow" aria-hidden="true">↗</span></button>
     </dialog>
