@@ -312,6 +312,22 @@ body.is-playing .game-frame canvas {
   text-align: right;
 }
 
+.tide-status {
+  display: block;
+  min-height: 8px;
+  margin-top: 4px;
+  color: #b6e5bb;
+  font-family: "DM Mono", monospace;
+  font-size: 7px;
+  letter-spacing: 0.06em;
+  text-align: right;
+}
+
+.tide-status[data-direction="flood"] {
+  color: #91dfe4;
+  text-shadow: 0 0 8px rgba(117, 240, 212, 0.35);
+}
+
 .timing-feedback {
   position: absolute;
   z-index: 3;

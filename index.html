@@ -32,7 +32,7 @@
       </header>
 
       <section class="game-frame" aria-label="Game area">
-        <canvas id="game-canvas" tabindex="0" aria-label="Two connected jungle biomes with two independent relay targets. Synchronize Bloom on beat 1 and Orchid on beat 3 in either order; a successful target stays synchronized if you miss the other.">
+        <canvas id="game-canvas" tabindex="0" aria-label="Two connected jungle biomes with ebb and flood currents that reverse every 12 seconds and gently drift the chameleon in the stream. Synchronize independent Bloom and Orchid relays on their master beats in either order.">
           Your browser does not support HTML canvas.
         </canvas>
         <div class="canvas-badge" aria-hidden="true">
@@ -56,6 +56,7 @@
           </div>
           <span class="relay-guidance" id="relay-guidance" aria-live="polite">Reach a relay to sync its pigment</span>
           <span class="rhythm-status" id="rhythm-status" aria-live="polite"></span>
+          <span class="tide-status" id="tide-status" data-direction="ebb" aria-live="polite">EBB TIDE · → EAST</span>
         </div>
         <div class="timing-feedback" id="timing-feedback" aria-live="polite" aria-atomic="true">
           <strong id="timing-word"></strong>
@@ -150,6 +151,7 @@
       <div class="instruction-row"><span class="instruction-key">W A S D</span><span>Move around the jungle</span></div>
       <div class="instruction-row"><span class="instruction-key">← ↑ ↓ →</span><span>Or use the arrow keys</span></div>
       <div class="instruction-row"><span class="instruction-key">MOUSE</span><span>Click a spot to move there; click a shard to collect it</span></div>
+      <div class="instruction-row"><span class="instruction-key">TIDE</span><span>Ebb flows east, then Flood flows west every 12 seconds; the stream gently drifts you along</span></div>
       <div class="instruction-row"><span class="instruction-key">RELAYS</span><span>Sync Bloom on beat 1 and Orchid on beat 3 in either order; each stays synced if you miss the other</span></div>
       <div class="instruction-row"><span class="instruction-key">SYNC</span><span>Use E/Space or tap the nearby target during its glowing beat window</span></div>
       <div class="instruction-row"><span class="instruction-key">TOUCH</span><span>Use the on-screen arrows on mobile</span></div>

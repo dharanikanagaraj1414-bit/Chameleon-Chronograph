@@ -1,6 +1,7 @@
 (() => {
   const canvas = document.querySelector("#game-canvas");
   const context = canvas?.getContext("2d");
+  const tideStatus = document.querySelector("#tide-status");
   const shardCounter = document.querySelector("#shard-count");
   const timeCounter = document.querySelector("#game-time");
   const menu = document.querySelector("#main-menu");
@@ -23,7 +24,7 @@
   const replayButton = document.querySelector("#victory-replay");
   const victoryMenuButton = document.querySelector("#victory-menu");
 
-  if (!canvas || !context || !shardCounter || !timeCounter || !menu || !startButton || !menuButton || !instructionsButton || !instructionsDialog || !dialogStartButton || !rhythmToggle || !rhythmLights || !rhythmCount || !rhythmStatus || !relayGuidance || !timingFeedback || !timingWord || !timingDetail || !victoryDialog || !victoryTime || !victoryShards || !replayButton || !victoryMenuButton) {
+  if (!canvas || !context || !tideStatus || !shardCounter || !timeCounter || !menu || !startButton || !menuButton || !instructionsButton || !instructionsDialog || !dialogStartButton || !rhythmToggle || !rhythmLights || !rhythmCount || !rhythmStatus || !relayGuidance || !timingFeedback || !timingWord || !timingDetail || !victoryDialog || !victoryTime || !victoryShards || !replayButton || !victoryMenuButton) {
     throw new Error("The game canvas or HUD could not be initialized.");
   }
 
@@ -124,6 +125,8 @@
   const beatDuration = 60000 / tempo;
   const activationWindow = 180;
   const perfectWindow = 55;
+  const tideInterval = 12;
+  const waterCurrentSpeed = 34;
   const beatLamps = Array.from(rhythmLights.querySelectorAll(".rhythm-light"));
   let rhythmActive = false;
   let soundEnabled = true;
@@ -134,6 +137,25 @@
   let targetRelayId = null;
   let relayFeedbackUntil = 0;
   let timingFeedbackTimer = null;
+
+  function getTide(time) {
+    const ebb = Math.floor(time / tideInterval) % 2 === 0;
+    return {
+      name: ebb ? "EBB" : "FLOOD",
+      direction: ebb ? 1 : -1,
+      heading: ebb ? "→ EAST" : "← WEST",
+      progress: (time % tideInterval) / tideInterval,
+    };
+  }
+
+  function updateTideStatus(time) {
+    const tide = getTide(time);
+    const label = `${tide.name} TIDE · ${tide.heading}`;
+    if (tideStatus.textContent !== label) {
+      tideStatus.textContent = label;
+      tideStatus.dataset.direction = tide.name.toLowerCase();
+    }
+  }
 
   function updateSoundButton() {
     rhythmToggle.setAttribute("aria-pressed", String(soundEnabled));
@@ -593,6 +615,7 @@
     const palette = levels[selectedLevel];
     const biomePair = biomePairs[selectedLevel];
     const eastPalette = levels[biomePair.east];
+    const tide = getTide(time);
     const sky = context.createLinearGradient(0, 0, 0, height);
     sky.addColorStop(0, palette.sky[0]);
     sky.addColorStop(0.55, palette.sky[1]);
@@ -663,6 +686,22 @@
       context.moveTo(width * 0.62, y);
       context.bezierCurveTo(width * 0.74, y - 10, width * 0.86, y + 8, width, y - 5);
       context.stroke();
+
+      const progress = tide.direction > 0 ? tide.progress : 1 - tide.progress;
+      const flowX = width * (0.64 + progress * 0.32);
+      const flowY = y + Math.sin(time * 1.4 + index) * 2;
+      context.beginPath();
+      context.moveTo(flowX - tide.direction * 5, flowY - 3);
+      context.lineTo(flowX, flowY);
+      context.lineTo(flowX - tide.direction * 5, flowY + 3);
+      context.strokeStyle = `rgba(${eastPalette.sunlight}, 0.82)`;
+      context.shadowColor = `rgb(${eastPalette.sunlight})`;
+      context.shadowBlur = 7;
+      context.lineWidth = 2;
+      context.stroke();
+      context.shadowBlur = 0;
+      context.strokeStyle = `rgba(${eastPalette.sunlight}, 0.18)`;
+      context.lineWidth = 2;
     }
     context.restore();
 
@@ -924,6 +963,13 @@
     context.globalAlpha = 1;
   }
 
+  function getWaterCurrentStrength(x, y) {
+    const eastward = Math.min(1, Math.max(0, (x - width * 0.58) / (width * 0.08)));
+    const enteringWater = Math.min(1, Math.max(0, (y - height * 0.67) / (height * 0.08)));
+    const leavingWater = Math.min(1, Math.max(0, (height * 0.97 - y) / (height * 0.08)));
+    return eastward * enteringWater * leavingWater;
+  }
+
   function update(delta) {
     let horizontal = 0;
     let vertical = 0;
@@ -953,7 +999,9 @@
     }
 
     const easing = 1 - Math.exp(-13 * delta);
-    player.vx += (horizontal * player.speed - player.vx) * easing;
+    const tide = getTide(elapsed);
+    const currentDrift = getWaterCurrentStrength(player.x, player.y) * tide.direction * waterCurrentSpeed;
+    player.vx += (horizontal * player.speed + currentDrift - player.vx) * easing;
     player.vy += (vertical * player.speed - player.vy) * easing;
     if (horizontal === 0 && Math.abs(player.vx) < 1) player.vx = 0;
     if (vertical === 0 && Math.abs(player.vy) < 1) player.vy = 0;
@@ -990,6 +1038,7 @@
     lastFrame = timestamp;
     if (gameState === "playing") update(delta);
     updateRhythmVisuals(timestamp);
+    updateTideStatus(elapsed);
     drawJungle(elapsed);
     drawGlowPlants(elapsed);
     drawRelayNetwork(elapsed);
@@ -1087,6 +1136,7 @@
     keys.clear();
     collected = 0;
     elapsed = 0;
+    updateTideStatus(elapsed);
     player.x = width * 0.5;
     player.y = height * 0.62;
     player.vx = 0;
