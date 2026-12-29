@@ -71,8 +71,8 @@
   const shards = [];
   const particles = [];
   const relays = [
-    { id: "bloom", x: 0.17, y: 0.48, color: "#ff9bc4", glow: "255, 155, 196", pigment: pigments.bloom, intervalBeats: 2, offsetBeat: 0, phase: 0.3 },
-    { id: "orchid", x: 0.83, y: 0.48, color: "#c4a0ff", glow: "196, 160, 255", pigment: pigments.orchid, intervalBeats: 3, offsetBeat: 2, phase: 3.2 },
+    { id: "bloom", x: 0.17, y: 0.48, color: "#ff9bc4", glow: "255, 155, 196", pigment: pigments.bloom, intervalBeats: 2, offsetBeat: 0, requiredTide: "EBB", phase: 0.3 },
+    { id: "orchid", x: 0.83, y: 0.48, color: "#c4a0ff", glow: "196, 160, 255", pigment: pigments.orchid, intervalBeats: 3, offsetBeat: 2, requiredTide: "FLOOD", phase: 3.2 },
   ];
   const relayLinks = [[0, 1]];
   const glowPlants = [
@@ -262,8 +262,16 @@
     return `EVERY ${relay.intervalBeats} BEATS`;
   }
 
+  function isRelaySynced(relay) {
+    return relay.activated === true && relay.syncedTide === relay.requiredTide;
+  }
+
   function getUnsyncedRelays() {
-    return relays.filter((relay) => !relay.activated);
+    return relays.filter((relay) => !isRelaySynced(relay));
+  }
+
+  function allRelaysSyncedWithTides() {
+    return relays.every(isRelaySynced);
   }
 
   function updateRhythmVisuals(timestamp) {
@@ -271,8 +279,10 @@
     const beatNumber = Math.floor((timestamp - rhythmOrigin) / beatDuration);
     const currentBeat = beatNumber % beatLamps.length;
     const phase = ((timestamp - rhythmOrigin) % beatDuration) / beatDuration;
+    const tideName = getTide(elapsed).name;
     const availableRelays = relays.filter((relay) =>
-      !relay.activated
+      !isRelaySynced(relay)
+      && relay.requiredTide === tideName
       && isRelayActivationBeat(relay, beatNumber)
       && phase * beatDuration <= activationWindow);
     const windowOpen = availableRelays.length > 0;
@@ -322,35 +332,43 @@
       setRelayGuidance(`APPROACH ${relay.id.toUpperCase()} RELAY`, "", 900);
       return;
     }
-    if (relay.activated) {
+    if (isRelaySynced(relay)) {
       showTimingFeedback("missed", "RELAY ALREADY SYNCED");
       setRelayGuidance(`${relay.id.toUpperCase()} RELAY IS ALREADY SYNCED`, "success", 1100);
+      return;
+    }
+
+    const tideName = getTide(elapsed).name;
+    if (tideName !== relay.requiredTide) {
+      showTimingFeedback("missed", `${relay.id.toUpperCase()} · ${relay.requiredTide} TIDE REQUIRED`);
+      setRelayGuidance(`${relay.id.toUpperCase()} REQUIRES ${relay.requiredTide} TIDE`, "", 1100);
       return;
     }
 
     const beatPhase = getRelayBeatPhase(relay, timestamp);
     if (beatPhase === null) {
       showTimingFeedback("missed", `${relay.id.toUpperCase()} RELAY · ${relay.intervalBeats}-BEAT CYCLE`);
-      setRelayGuidance(`${relay.id.toUpperCase()} PULSES ${relayIntervalLabel(relay)}`, "", 900);
+      setRelayGuidance(`${relay.id.toUpperCase()} · ${relay.requiredTide} · ${relayIntervalLabel(relay)}`, "", 900);
       return;
     }
 
     const grade = beatPhase <= perfectWindow ? "perfect" : "good";
-    showTimingFeedback(grade, `${relay.id.toUpperCase()} RELAY · ${relay.intervalBeats}-BEAT CYCLE`);
+    showTimingFeedback(grade, `${relay.id.toUpperCase()} · ${relay.requiredTide} · ${relay.intervalBeats}-BEAT CYCLE`);
     relay.activated = true;
+    relay.syncedTide = tideName;
     player.pigment = relay.pigment;
     targetRelayId = null;
     moveTarget = null;
     burst(relay.x * width, relay.y * height, relay.color);
-    const syncedCount = relays.length - getUnsyncedRelays().length;
-    if (syncedCount === relays.length) {
-      setRelayGuidance("DUAL RELAYS SYNCED · 2/2", "success", 2400);
+    const syncedCount = relays.filter(isRelaySynced).length;
+    if (allRelaysSyncedWithTides()) {
+      setRelayGuidance("BOTH RELAYS SYNCED WITH THE TIDES", "success", 2400);
       showLevelVictory();
       return;
     }
 
     const nextRelay = getUnsyncedRelays()[0];
-    setRelayGuidance(`${syncedCount}/2 · ${nextRelay.id.toUpperCase()} · ${relayIntervalLabel(nextRelay)}`, "success", 1500);
+    setRelayGuidance(`${syncedCount}/2 · ${nextRelay.id.toUpperCase()} · ${nextRelay.requiredTide}`, "success", 1500);
   }
 
   function updateRelayTarget() {
@@ -358,13 +376,13 @@
     if (unsyncedRelays.length === 0) {
       targetRelayId = null;
       if (performance.now() >= relayFeedbackUntil) {
-        setRelayGuidance("DUAL RELAYS SYNCED · 2/2", "success");
+        setRelayGuidance("BOTH RELAYS SYNCED WITH THE TIDES", "success");
       }
       return;
     }
 
     let target = relays.find((relay) => relay.id === targetRelayId);
-    if (target?.activated) {
+    if (target && isRelaySynced(target)) {
       targetRelayId = null;
       target = null;
     }
@@ -380,17 +398,21 @@
     if (performance.now() < relayFeedbackUntil) return;
     if (!target) {
       const availableTargets = unsyncedRelays
-        .map((relay) => `${relay.id.toUpperCase()} ${relay.intervalBeats}-BEAT`)
+        .map((relay) => `${relay.id.toUpperCase()} ${relay.intervalBeats}/${relay.requiredTide}`)
         .join(" / ");
-      setRelayGuidance(`${availableTargets} · ANY ORDER`);
+      setRelayGuidance(availableTargets);
       return;
     }
 
     const distance = Math.hypot(player.x - target.x * width, player.y - target.y * height);
     if (distance <= 42) {
-      setRelayGuidance(`${target.id.toUpperCase()} · ${relayIntervalLabel(target)}`, "ready");
+      if (getTide(elapsed).name !== target.requiredTide) {
+        setRelayGuidance(`${target.id.toUpperCase()} · WAIT FOR ${target.requiredTide} TIDE`);
+        return;
+      }
+      setRelayGuidance(`${target.id.toUpperCase()} · ${target.requiredTide} · ${relayIntervalLabel(target)}`, "ready");
     } else {
-      setRelayGuidance(`APPROACH ${target.id.toUpperCase()} · ${target.intervalBeats}-BEAT CYCLE`);
+      setRelayGuidance(`APPROACH ${target.id.toUpperCase()} · ${target.requiredTide}`);
     }
   }
 
@@ -549,7 +571,7 @@
     for (const relay of relays) {
       const x = relay.x * width;
       const y = relay.y * height;
-      const activated = relay.activated === true;
+      const activated = isRelaySynced(relay);
       const targeted = relay.id === targetRelayId;
       const available = !activated;
       const pulse = 1 + (Math.sin(time * 3 + relay.phase) + 1) * 0.12;
@@ -602,7 +624,7 @@
       context.font = '8px "DM Mono", monospace';
       context.textAlign = "center";
       context.fillStyle = available ? "#fff5d5" : "rgba(239, 244, 224, 0.78)";
-      context.fillText(`${String.fromCharCode(65 + relays.indexOf(relay))} ${relay.id.toUpperCase()} · ${relay.intervalBeats}-BEAT CYCLE`, x, y + radius + 17);
+      context.fillText(`${String.fromCharCode(65 + relays.indexOf(relay))} ${relay.id.toUpperCase()} · ${relay.requiredTide} · ${relay.intervalBeats}-BEAT`, x, y + radius + 17);
       context.restore();
     }
   }
@@ -1089,7 +1111,7 @@
     const clickedRelay = relays.find((relay) => Math.hypot(relay.x * width - targetX, relay.y * height - targetY) < 27);
     if (clickedRelay) {
       keys.clear();
-      if (clickedRelay.activated) {
+      if (isRelaySynced(clickedRelay)) {
         targetRelayId = null;
         moveTarget = null;
         setRelayGuidance(`${clickedRelay.id.toUpperCase()} RELAY IS ALREADY SYNCED`, "success", 1100);
@@ -1156,13 +1178,16 @@
     targetRelayId = null;
     relayFeedbackUntil = 0;
     moveTarget = null;
-    for (const relay of relays) relay.activated = false;
+    for (const relay of relays) {
+      relay.activated = false;
+      relay.syncedTide = null;
+    }
     shards.length = 0;
     particles.length = 0;
     for (let index = 0; index < 3; index += 1) shards.push(createShard());
     shardCounter.textContent = "00";
     timeCounter.textContent = "00:00";
-    setRelayGuidance("BLOOM EVERY 2 · ORCHID EVERY 3");
+    setRelayGuidance("BLOOM ON EBB · ORCHID ON FLOOD");
     startRhythm();
     canvas.focus();
   }

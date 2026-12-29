@@ -32,7 +32,7 @@
       </header>
 
       <section class="game-frame" aria-label="Game area">
-        <canvas id="game-canvas" tabindex="0" aria-label="Two connected jungle biomes with ebb and flood currents that reverse every 12 seconds. At 120 BPM, Bloom pulses every 2 beats and Orchid starts on beat 3 then pulses every 3 beats; synchronize them in either order.">
+        <canvas id="game-canvas" tabindex="0" aria-label="Two connected jungle biomes with currents reversing between Ebb and Flood every 12 seconds. At 120 BPM, Bloom must sync on a 2-beat pulse during Ebb and Orchid on a 3-beat pulse during Flood. The level completes only when both are synchronized in their matching tides.">
           Your browser does not support HTML canvas.
         </canvas>
         <div class="canvas-badge" aria-hidden="true">
@@ -152,7 +152,7 @@
       <div class="instruction-row"><span class="instruction-key">← ↑ ↓ →</span><span>Or use the arrow keys</span></div>
       <div class="instruction-row"><span class="instruction-key">MOUSE</span><span>Click a spot to move there; click a shard to collect it</span></div>
       <div class="instruction-row"><span class="instruction-key">TIDE</span><span>Ebb flows east, then Flood flows west every 12 seconds; the stream gently drifts you along</span></div>
-      <div class="instruction-row"><span class="instruction-key">RELAYS</span><span>Bloom pulses every 2 master beats; Orchid starts on beat 3 then pulses every 3. Sync either lane, and it stays synced once hit</span></div>
+      <div class="instruction-row"><span class="instruction-key">RELAYS</span><span>Bloom syncs every 2 beats during Ebb; Orchid syncs every 3 beats during Flood. Sync both in either order on their matching tides</span></div>
       <div class="instruction-row"><span class="instruction-key">SYNC</span><span>Use E/Space or tap the nearby target during its glowing beat window</span></div>
       <div class="instruction-row"><span class="instruction-key">TOUCH</span><span>Use the on-screen arrows on mobile</span></div>
       <button class="start-button dialog-start" id="dialog-start-button" type="button"><span>Sounds lovely</span><span class="button-arrow" aria-hidden="true">↗</span></button>
@@ -164,7 +164,7 @@
         <p class="menu-kicker"><span>✳</span> CHRONOGRAPH SYNCHRONIZED</p>
         <p class="victory-level">LEVEL 1 COMPLETE</p>
         <h2 id="victory-title">Victory!</h2>
-        <p class="victory-copy">Bloom and Orchid are beating as one. The jungle is back in rhythm.</p>
+        <p class="victory-copy">Bloom synchronized during Ebb and Orchid during Flood. The jungle is back in rhythm.</p>
         <div class="victory-stats">
           <div><span>JUNGLE TIME</span><strong id="victory-time">00:00</strong></div>
           <div><span>CHRONOSHARDS</span><strong id="victory-shards">00</strong></div>
