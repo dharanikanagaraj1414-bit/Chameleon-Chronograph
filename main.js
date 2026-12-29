@@ -120,6 +120,11 @@
       leaves: ["#285b61", "#34747a", "#518b82"],
     },
   };
+  const biomePairs = {
+    canopy: { east: "moonlit", names: ["VERDANT CANOPY", "MOONLIT GROVE"] },
+    ruins: { east: "canopy", names: ["SUNKEN RUINS", "VERDANT CANOPY"] },
+    moonlit: { east: "ruins", names: ["MOONLIT GROVE", "SUNKEN RUINS"] },
+  };
   let width = 0;
   let height = 0;
   let collected = 0;
@@ -593,8 +598,25 @@
     }
   }
 
+  function traceBiomeSplit() {
+    context.beginPath();
+    context.moveTo(width * 0.54, 0);
+    context.bezierCurveTo(width * 0.47, height * 0.22, width * 0.58, height * 0.36, width * 0.52, height * 0.53);
+    context.bezierCurveTo(width * 0.47, height * 0.72, width * 0.57, height * 0.88, width * 0.52, height);
+  }
+
+  function clipEastBiome() {
+    traceBiomeSplit();
+    context.lineTo(width, height);
+    context.lineTo(width, 0);
+    context.closePath();
+    context.clip();
+  }
+
   function drawJungle(time) {
     const palette = levels[selectedLevel];
+    const biomePair = biomePairs[selectedLevel];
+    const eastPalette = levels[biomePair.east];
     const sky = context.createLinearGradient(0, 0, 0, height);
     sky.addColorStop(0, palette.sky[0]);
     sky.addColorStop(0.55, palette.sky[1]);
@@ -602,44 +624,79 @@
     context.fillStyle = sky;
     context.fillRect(0, 0, width, height);
 
-    const light = context.createRadialGradient(width * 0.52, height * 0.16, 5, width * 0.52, height * 0.2, height * 0.78);
+    const light = context.createRadialGradient(width * 0.3, height * 0.16, 5, width * 0.3, height * 0.2, height * 0.78);
     light.addColorStop(0, `rgba(${palette.sunlight}, 0.2)`);
     light.addColorStop(1, `rgba(${palette.sunlight}, 0)`);
     context.fillStyle = light;
     context.fillRect(0, 0, width, height);
 
-    context.fillStyle = `rgba(${palette.trees}, 0.48)`;
-    for (let index = 0; index < 8; index += 1) {
-      const x = (index / 7) * width;
-      const trunkWidth = width * 0.035;
+    context.save();
+    clipEastBiome();
+    const eastSky = context.createLinearGradient(0, 0, 0, height);
+    eastSky.addColorStop(0, eastPalette.sky[0]);
+    eastSky.addColorStop(0.55, eastPalette.sky[1]);
+    eastSky.addColorStop(1, eastPalette.sky[2]);
+    context.fillStyle = eastSky;
+    context.fillRect(0, 0, width, height);
+    const eastLight = context.createRadialGradient(width * 0.78, height * 0.25, 4, width * 0.78, height * 0.33, height * 0.65);
+    eastLight.addColorStop(0, `rgba(${eastPalette.sunlight}, 0.24)`);
+    eastLight.addColorStop(1, `rgba(${eastPalette.sunlight}, 0)`);
+    context.fillStyle = eastLight;
+    context.fillRect(0, 0, width, height);
+    context.restore();
+
+    for (let index = 0; index < 9; index += 1) {
+      const x = (index / 8) * width;
+      const treePalette = x >= width * 0.53 ? eastPalette : palette;
+      const trunkWidth = width * 0.03;
+      context.fillStyle = `rgba(${treePalette.trees}, 0.52)`;
       context.fillRect(x - trunkWidth / 2, height * 0.12, trunkWidth, height * 0.73);
       context.beginPath();
-      context.ellipse(x, height * 0.16, width * 0.09, height * 0.11, 0, 0, Math.PI * 2);
+      context.ellipse(x, height * 0.16, width * 0.085, height * 0.11, 0, 0, Math.PI * 2);
       context.fill();
     }
 
-    context.fillStyle = `rgba(${palette.ridge}, 0.75)`;
-    context.beginPath();
-    context.moveTo(0, height * 0.66);
-    context.quadraticCurveTo(width * 0.2, height * 0.47, width * 0.38, height * 0.68);
-    context.quadraticCurveTo(width * 0.63, height * 0.45, width, height * 0.68);
-    context.lineTo(width, height);
-    context.lineTo(0, height);
-    context.closePath();
-    context.fill();
+    function drawRidgeAndFloor(zonePalette) {
+      context.fillStyle = `rgba(${zonePalette.ridge}, 0.77)`;
+      context.beginPath();
+      context.moveTo(0, height * 0.66);
+      context.quadraticCurveTo(width * 0.2, height * 0.47, width * 0.38, height * 0.68);
+      context.quadraticCurveTo(width * 0.63, height * 0.45, width, height * 0.68);
+      context.lineTo(width, height);
+      context.lineTo(0, height);
+      context.closePath();
+      context.fill();
 
-    const floor = context.createLinearGradient(0, height * 0.65, 0, height);
-    floor.addColorStop(0, `rgba(${palette.floor[0]}, 0.5)`);
-    floor.addColorStop(1, `rgba(${palette.floor[1]}, 0.92)`);
-    context.fillStyle = floor;
-    context.fillRect(0, height * 0.65, width, height * 0.35);
+      const floor = context.createLinearGradient(0, height * 0.65, 0, height);
+      floor.addColorStop(0, `rgba(${zonePalette.floor[0]}, 0.52)`);
+      floor.addColorStop(1, `rgba(${zonePalette.floor[1]}, 0.94)`);
+      context.fillStyle = floor;
+      context.fillRect(0, height * 0.65, width, height * 0.35);
+    }
+
+    drawRidgeAndFloor(palette);
+    context.save();
+    clipEastBiome();
+    drawRidgeAndFloor(eastPalette);
+
+    context.strokeStyle = `rgba(${eastPalette.sunlight}, 0.18)`;
+    context.lineWidth = 2;
+    for (let index = 0; index < 4; index += 1) {
+      const y = height * (0.72 + index * 0.055);
+      context.beginPath();
+      context.moveTo(width * 0.62, y);
+      context.bezierCurveTo(width * 0.74, y - 10, width * 0.86, y + 8, width, y - 5);
+      context.stroke();
+    }
+    context.restore();
 
     context.save();
-    context.globalAlpha = 0.16;
-    context.strokeStyle = "#d4eb9d";
-    context.lineWidth = 2;
+    context.globalAlpha = 0.14;
     for (let index = 0; index < 5; index += 1) {
-      const x = width * (0.12 + index * 0.19);
+      const x = width * (0.1 + index * 0.2);
+      const rayPalette = x >= width * 0.53 ? eastPalette : palette;
+      context.strokeStyle = `rgba(${rayPalette.sunlight}, 0.6)`;
+      context.lineWidth = 2;
       context.beginPath();
       context.moveTo(x, 0);
       context.lineTo(x + Math.sin(time * 0.2 + index) * 32, height * 0.73);
@@ -651,15 +708,17 @@
       const sway = Math.sin(time * 0.75 + leaf.x * 11) * 0.035;
       const x = leaf.x * width;
       const y = leaf.y * height;
-      drawLeaf(x, y, leaf.scale, leaf.flip, palette.leaves[0], sway - 0.18);
-      drawLeaf(x + 14 * leaf.flip, y + 10, leaf.scale * 0.75, -leaf.flip, palette.leaves[1], sway + 0.15);
-      drawLeaf(x + 5, y + 23, leaf.scale * 0.63, leaf.flip, palette.leaves[2], sway + 0.42);
+      const leafPalette = leaf.x >= 0.53 ? eastPalette : palette;
+      drawLeaf(x, y, leaf.scale, leaf.flip, leafPalette.leaves[0], sway - 0.18);
+      drawLeaf(x + 14 * leaf.flip, y + 10, leaf.scale * 0.75, -leaf.flip, leafPalette.leaves[1], sway + 0.15);
+      drawLeaf(x + 5, y + 23, leaf.scale * 0.63, leaf.flip, leafPalette.leaves[2], sway + 0.42);
     }
 
-    context.strokeStyle = `rgba(${palette.sunlight}, 0.3)`;
-    context.lineWidth = 2;
     for (let index = 0; index < 4; index += 1) {
       const startX = width * (0.09 + index * 0.27);
+      const vinePalette = startX >= width * 0.53 ? eastPalette : palette;
+      context.strokeStyle = `rgba(${vinePalette.sunlight}, 0.3)`;
+      context.lineWidth = 2;
       context.beginPath();
       context.moveTo(startX, 0);
       context.bezierCurveTo(startX + 30, height * 0.18, startX - 18, height * 0.25, startX + 8, height * 0.39);
@@ -669,17 +728,42 @@
       context.stroke();
     }
 
-    context.fillStyle = `rgba(${palette.sunlight}, 0.58)`;
     for (let index = 0; index < 18; index += 1) {
       const x = (index * 127 + 41) % width;
       const y = (index * 83 + 70) % (height * 0.78);
+      const fireflyPalette = x >= width * 0.53 ? eastPalette : palette;
       const drift = Math.sin(time * 0.6 + index) * 3;
       context.globalAlpha = 0.35 + (Math.sin(time + index * 2) + 1) * 0.2;
+      context.fillStyle = `rgba(${fireflyPalette.sunlight}, 0.78)`;
       context.beginPath();
       context.arc(x + drift, y, index % 3 === 0 ? 2 : 1.2, 0, Math.PI * 2);
       context.fill();
     }
     context.globalAlpha = 1;
+
+    traceBiomeSplit();
+    context.save();
+    context.lineCap = "round";
+    context.strokeStyle = "rgba(10, 39, 39, 0.58)";
+    context.lineWidth = 13;
+    context.stroke();
+    context.strokeStyle = `rgba(${eastPalette.sunlight}, 0.32)`;
+    context.lineWidth = 5;
+    context.shadowColor = `rgb(${eastPalette.sunlight})`;
+    context.shadowBlur = 13;
+    context.stroke();
+    context.restore();
+
+    context.save();
+    context.font = '8px "DM Mono", monospace';
+    context.textAlign = "center";
+    context.shadowColor = "rgba(9, 29, 26, 0.8)";
+    context.shadowBlur = 8;
+    context.fillStyle = `rgba(${palette.sunlight}, 0.8)`;
+    context.fillText(`A · ${biomePair.names[0]}`, width * 0.25, height * 0.23);
+    context.fillStyle = `rgba(${eastPalette.sunlight}, 0.86)`;
+    context.fillText(`B · ${biomePair.names[1]}`, width * 0.77, height * 0.23);
+    context.restore();
   }
 
   function drawShard(shard, time) {
