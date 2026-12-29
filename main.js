@@ -71,9 +71,10 @@
   const shards = [];
   const particles = [];
   const relays = [
-    { id: "bloom", x: 0.17, y: 0.48, travelX: 0.045, travelY: 0.04, color: "#ff9bc4", glow: "255, 155, 196", pigment: pigments.bloom, intervalBeats: 2, offsetBeat: 0, requiredTide: "EBB", phase: 0.3 },
-    { id: "orchid", x: 0.83, y: 0.48, travelX: 0.045, travelY: 0.04, color: "#c4a0ff", glow: "196, 160, 255", pigment: pigments.orchid, intervalBeats: 3, offsetBeat: 2, requiredTide: "FLOOD", phase: 3.2 },
+    { id: "bloom", x: 0.17, y: 0.48, travelX: 0.045, travelY: 0.04, color: "#ff9bc4", glow: "255, 155, 196", pigment: pigments.bloom, intervalBeats: 2, offsetBeat: 0, requiredTide: "EBB", requiredHits: 3, hitCount: 0, phase: 0.3 },
+    { id: "orchid", x: 0.83, y: 0.48, travelX: 0.045, travelY: 0.04, color: "#c4a0ff", glow: "196, 160, 255", pigment: pigments.orchid, intervalBeats: 3, offsetBeat: 2, requiredTide: "FLOOD", requiredHits: 3, hitCount: 0, phase: 3.2 },
   ];
+  const relaySequence = ["bloom", "orchid", "bloom", "orchid", "bloom", "orchid"];
   const relayLinks = [[0, 1]];
   const glowPlants = [
     { x: 0.08, y: 0.8, color: "#ff9bc4", glow: "255, 155, 196", phase: 0.2 },
@@ -138,6 +139,7 @@
   let audioContext = null;
   let audioScheduler = null;
   let targetRelayId = null;
+  let relaySequenceIndex = 0;
   let relayFeedbackUntil = 0;
   let timingFeedbackTimer = null;
 
@@ -274,15 +276,16 @@
   }
 
   function isRelaySynced(relay) {
-    return relay.activated === true && relay.syncedTide === relay.requiredTide;
+    return relay.hitCount >= relay.requiredHits && relay.syncedTide === relay.requiredTide;
   }
 
-  function getUnsyncedRelays() {
-    return relays.filter((relay) => !isRelaySynced(relay));
+  function getNextRelay() {
+    const nextRelayId = relaySequence[relaySequenceIndex];
+    return relays.find((relay) => relay.id === nextRelayId) || null;
   }
 
   function allRelaysSyncedWithTides() {
-    return relays.every(isRelaySynced);
+    return relaySequenceIndex === relaySequence.length && relays.every(isRelaySynced);
   }
 
   function updateRhythmVisuals(timestamp) {
@@ -291,11 +294,13 @@
     const currentBeat = beatNumber % beatLamps.length;
     const phase = ((timestamp - rhythmOrigin) % beatDuration) / beatDuration;
     const tideName = getTide(elapsed).name;
-    const availableRelays = relays.filter((relay) =>
-      !isRelaySynced(relay)
-      && relay.requiredTide === tideName
-      && isRelayActivationBeat(relay, beatNumber)
-      && phase * beatDuration <= activationWindow);
+    const nextRelay = getNextRelay();
+    const availableRelays = nextRelay
+      && nextRelay.requiredTide === tideName
+      && isRelayActivationBeat(nextRelay, beatNumber)
+      && phase * beatDuration <= activationWindow
+      ? [nextRelay]
+      : [];
     const windowOpen = availableRelays.length > 0;
     beatLamps.forEach((lamp, index) => {
       const active = index === currentBeat;
@@ -337,6 +342,14 @@
       return;
     }
 
+    const expectedRelay = getNextRelay();
+    if (!expectedRelay) return;
+    if (relay !== expectedRelay) {
+      showTimingFeedback("missed", `${expectedRelay.id.toUpperCase()} MUST GO NEXT`);
+      setRelayGuidance(`STEP ${relaySequenceIndex + 1}/6 · ${expectedRelay.id.toUpperCase()} NEXT`, "", 1100);
+      return;
+    }
+
     const relayPosition = getRelayPosition(relay);
     const distance = Math.hypot(player.x - relayPosition.x, player.y - relayPosition.y);
     if (distance > 42) {
@@ -365,30 +378,34 @@
     }
 
     const grade = beatPhase <= perfectWindow ? "perfect" : "good";
-    showTimingFeedback(grade, `${relay.id.toUpperCase()} · ${relay.requiredTide} · ${relay.intervalBeats}-BEAT CYCLE`);
-    relay.activated = true;
+    showTimingFeedback(grade, `${relay.id.toUpperCase()} ${relay.hitCount + 1}/3 · ${relay.requiredTide}`);
+    relay.hitCount += 1;
     relay.syncedTide = tideName;
     player.pigment = relay.pigment;
     targetRelayId = null;
     moveTarget = null;
     burst(relayPosition.x, relayPosition.y, relay.color);
-    const syncedCount = relays.filter(isRelaySynced).length;
+    relaySequenceIndex += 1;
     if (allRelaysSyncedWithTides()) {
-      setRelayGuidance("BOTH RELAYS SYNCED WITH THE TIDES", "success", 2400);
+      setRelayGuidance("STAGGERED SEQUENCE COMPLETE · 6/6", "success", 2400);
       showLevelVictory();
       return;
     }
 
-    const nextRelay = getUnsyncedRelays()[0];
-    setRelayGuidance(`${syncedCount}/2 · ${nextRelay.id.toUpperCase()} · ${nextRelay.requiredTide}`, "success", 1500);
+    const nextRelay = getNextRelay();
+    setRelayGuidance(
+      `STEP ${relaySequenceIndex + 1}/6 · ${nextRelay.id.toUpperCase()} ${nextRelay.hitCount + 1}/3 · ${nextRelay.requiredTide}`,
+      "success",
+      1500,
+    );
   }
 
   function updateRelayTarget() {
-    const unsyncedRelays = getUnsyncedRelays();
-    if (unsyncedRelays.length === 0) {
+    const expectedRelay = getNextRelay();
+    if (!expectedRelay) {
       targetRelayId = null;
       if (performance.now() >= relayFeedbackUntil) {
-        setRelayGuidance("BOTH RELAYS SYNCED WITH THE TIDES", "success");
+        setRelayGuidance("STAGGERED SEQUENCE COMPLETE · 6/6", "success");
       }
       return;
     }
@@ -400,10 +417,8 @@
     }
 
     if (!target) {
-      target = unsyncedRelays.find((relay) => {
-        const position = getRelayPosition(relay);
-        return Math.hypot(player.x - position.x, player.y - position.y) <= 42;
-      });
+      const position = getRelayPosition(expectedRelay);
+      if (Math.hypot(player.x - position.x, player.y - position.y) <= 42) target = expectedRelay;
     }
     if (target && targetRelayId === null) {
       targetRelayId = target.id;
@@ -411,10 +426,12 @@
 
     if (performance.now() < relayFeedbackUntil) return;
     if (!target) {
-      const availableTargets = unsyncedRelays
-        .map((relay) => `${relay.id.toUpperCase()} ${relay.intervalBeats}/${relay.requiredTide}`)
-        .join(" / ");
-      setRelayGuidance(availableTargets);
+      setRelayGuidance(`STEP ${relaySequenceIndex + 1}/6 · ${expectedRelay.id.toUpperCase()} ${expectedRelay.hitCount + 1}/3 · ${expectedRelay.requiredTide}`);
+      return;
+    }
+
+    if (target !== expectedRelay) {
+      setRelayGuidance(`STEP ${relaySequenceIndex + 1}/6 · ${expectedRelay.id.toUpperCase()} MUST GO NEXT`);
       return;
     }
 
@@ -425,7 +442,10 @@
         setRelayGuidance(`${target.id.toUpperCase()} · WAIT FOR ${target.requiredTide} TIDE`);
         return;
       }
-      setRelayGuidance(`${target.id.toUpperCase()} · ${target.requiredTide} · ${relayIntervalLabel(target)}`, "ready");
+      setRelayGuidance(
+        `${target.id.toUpperCase()} ${target.hitCount + 1}/3 · ${target.requiredTide} · ${target.intervalBeats}B`,
+        "ready",
+      );
     } else {
       setRelayGuidance(`APPROACH ${target.id.toUpperCase()} · ${target.requiredTide}`);
     }
@@ -655,6 +675,13 @@
         context.setLineDash([]);
       }
       context.shadowBlur = 0;
+      for (let hit = 0; hit < relay.requiredHits; hit += 1) {
+        context.fillStyle = hit < relay.hitCount ? "#fff6cb" : "rgba(255, 255, 235, 0.32)";
+        context.beginPath();
+        context.arc(x + (hit - 1) * 7, y - radius - 11, 1.8, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.shadowBlur = 0;
       context.fillStyle = activated ? "#fff6cb" : relay.color;
       context.beginPath();
       context.arc(x, y, 5.2 * pulse, 0, Math.PI * 2);
@@ -667,7 +694,7 @@
       context.font = '8px "DM Mono", monospace';
       context.textAlign = "center";
       context.fillStyle = available ? "#fff5d5" : "rgba(239, 244, 224, 0.78)";
-      context.fillText(`${String.fromCharCode(65 + relays.indexOf(relay))} ${relay.id.toUpperCase()} · ${relay.requiredTide} · ${relay.intervalBeats}-BEAT`, x, y + radius + 17);
+      context.fillText(`${String.fromCharCode(65 + relays.indexOf(relay))} ${relay.id.toUpperCase()} ${relay.hitCount}/${relay.requiredHits} · ${relay.requiredTide} · ${relay.intervalBeats}-BEAT`, x, y + radius + 17);
       context.restore();
     }
   }
@@ -1298,10 +1325,11 @@
     player.vy = 0;
     player.pigment = pigments.canopy;
     targetRelayId = null;
+    relaySequenceIndex = 0;
     relayFeedbackUntil = 0;
     moveTarget = null;
     for (const relay of relays) {
-      relay.activated = false;
+      relay.hitCount = 0;
       relay.syncedTide = null;
     }
     shards.length = 0;
@@ -1309,7 +1337,7 @@
     for (let index = 0; index < 3; index += 1) shards.push(createShard());
     shardCounter.textContent = "00";
     timeCounter.textContent = "00:00";
-    setRelayGuidance("BLOOM ON EBB · ORCHID ON FLOOD");
+    setRelayGuidance("STEP 1/6 · BLOOM 1/3 · EBB");
     startRhythm();
     canvas.focus();
   }
