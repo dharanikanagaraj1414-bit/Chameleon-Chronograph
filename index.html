@@ -27,6 +27,7 @@
             <span class="stat-label">JUNGLE TIME</span>
             <span class="stat-value" id="game-time">00:00</span>
           </div>
+          <button class="menu-return" id="menu-button" type="button">MENU</button>
         </div>
       </header>
 
@@ -53,5 +54,81 @@
         <span class="footer-note">TAKE YOUR TIME, LITTLE EXPLORER</span>
       </footer>
     </main>
+
+    <section class="main-menu" id="main-menu" aria-labelledby="menu-title">
+      <div class="menu-orb menu-orb-one" aria-hidden="true"></div>
+      <div class="menu-orb menu-orb-two" aria-hidden="true"></div>
+      <div class="menu-card">
+        <div class="menu-topline">
+          <a class="menu-wordmark" href="#" aria-label="Chameleon Chronograph home">
+            <span class="brand-mark" aria-hidden="true">✦</span>
+            <span>WILD <b>TIME</b> STUDIOS</span>
+          </a>
+          <span class="menu-edition"><span class="badge-dot"></span> FIELD EDITION 01</span>
+        </div>
+
+        <div class="menu-content">
+          <section class="menu-intro">
+            <p class="menu-kicker"><span>✳</span> A LITTLE ADVENTURE THROUGH TIME</p>
+            <h2 id="menu-title">Chameleon<br><em>Chronograph</em></h2>
+            <p class="menu-description">The jungle is full of little moments. Slow down, explore, and gather the time-lit shards hidden among the leaves.</p>
+            <div class="menu-actions">
+              <button class="start-button" id="start-button" type="button">
+                <span>Start game</span><span class="button-arrow" aria-hidden="true">↗</span>
+              </button>
+              <button class="instructions-button" id="instructions-button" type="button">
+                <span class="info-icon" aria-hidden="true">?</span> How to play
+              </button>
+            </div>
+            <p class="menu-footnote"><span class="tiny-spark" aria-hidden="true">✦</span> NO RUSH. THE JUNGLE KEEPS ITS OWN TIME.</p>
+          </section>
+
+          <section class="level-picker" aria-labelledby="level-title">
+            <div class="level-heading">
+              <div>
+                <p class="section-index">CHOOSE YOUR PATH <span>— 03 WORLDS</span></p>
+                <h3 id="level-title">Where to, explorer?</h3>
+              </div>
+              <span class="level-compass" aria-hidden="true">N<br>✣</span>
+            </div>
+            <div class="level-list" role="radiogroup" aria-label="Select a jungle level">
+              <button class="level-option is-selected" type="button" role="radio" aria-checked="true" data-level="canopy">
+                <span class="level-art canopy-art" aria-hidden="true"><span>01</span></span>
+                <span class="level-copy"><strong>Verdant Canopy</strong><small>Sun-dappled treetops</small></span>
+                <span class="level-check" aria-hidden="true">✓</span>
+              </button>
+              <button class="level-option" type="button" role="radio" aria-checked="false" data-level="ruins">
+                <span class="level-art ruins-art" aria-hidden="true"><span>02</span></span>
+                <span class="level-copy"><strong>Sunken Ruins</strong><small>Old stones, warm light</small></span>
+                <span class="level-check" aria-hidden="true">✓</span>
+              </button>
+              <button class="level-option" type="button" role="radio" aria-checked="false" data-level="moonlit">
+                <span class="level-art moonlit-art" aria-hidden="true"><span>03</span></span>
+                <span class="level-copy"><strong>Moonlit Grove</strong><small>Where the fireflies glow</small></span>
+                <span class="level-check" aria-hidden="true">✓</span>
+              </button>
+            </div>
+            <p class="level-hint"><span aria-hidden="true">✧</span> Each path has its own kind of magic.</p>
+          </section>
+        </div>
+        <div class="menu-bottomline">
+          <span>AN UNHURRIED CANVAS ADVENTURE</span>
+          <span>EST. WHENEVER YOU'RE READY <b>✳</b></span>
+        </div>
+      </div>
+    </section>
+
+    <dialog class="instructions-dialog" id="instructions-dialog" aria-labelledby="instructions-title">
+      <form method="dialog">
+        <button class="dialog-close" aria-label="Close instructions">×</button>
+      </form>
+      <p class="menu-kicker"><span>✳</span> FIELD GUIDE</p>
+      <h2 id="instructions-title">A few gentle pointers</h2>
+      <p>Wander through the jungle and collect the glowing chronoshards. There’s no timer to beat—your jungle time simply keeps track of the moments you spend exploring.</p>
+      <div class="instruction-row"><span class="instruction-key">W A S D</span><span>Move around the jungle</span></div>
+      <div class="instruction-row"><span class="instruction-key">← ↑ ↓ →</span><span>Or use the arrow keys</span></div>
+      <div class="instruction-row"><span class="instruction-key">TOUCH</span><span>Use the on-screen arrows on mobile</span></div>
+      <button class="start-button dialog-start" id="dialog-start-button" type="button"><span>Sounds lovely</span><span class="button-arrow" aria-hidden="true">↗</span></button>
+    </dialog>
   </body>
 </html>

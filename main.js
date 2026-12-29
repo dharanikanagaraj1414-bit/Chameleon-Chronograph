@@ -3,8 +3,14 @@
   const context = canvas?.getContext("2d");
   const shardCounter = document.querySelector("#shard-count");
   const timeCounter = document.querySelector("#game-time");
+  const menu = document.querySelector("#main-menu");
+  const startButton = document.querySelector("#start-button");
+  const menuButton = document.querySelector("#menu-button");
+  const instructionsButton = document.querySelector("#instructions-button");
+  const instructionsDialog = document.querySelector("#instructions-dialog");
+  const dialogStartButton = document.querySelector("#dialog-start-button");
 
-  if (!canvas || !context || !shardCounter || !timeCounter) {
+  if (!canvas || !context || !shardCounter || !timeCounter || !menu || !startButton || !menuButton || !instructionsButton || !instructionsDialog || !dialogStartButton) {
     throw new Error("The game canvas or HUD could not be initialized.");
   }
 
@@ -12,11 +18,39 @@
   const player = { x: 0, y: 0, facing: 1, speed: 245 };
   const shards = [];
   const particles = [];
+  const levels = {
+    canopy: {
+      sky: ["#173d3a", "#39704f", "#173e32"],
+      sunlight: "211, 237, 136",
+      trees: "15, 48, 43",
+      ridge: "23, 67, 47",
+      floor: ["70, 111, 58", "17, 54, 41"],
+      leaves: ["#245b3e", "#367449", "#4a8750"],
+    },
+    ruins: {
+      sky: ["#3c4032", "#8d7950", "#354338"],
+      sunlight: "247, 205, 119",
+      trees: "39, 43, 34",
+      ridge: "69, 73, 43",
+      floor: ["133, 111, 64", "42, 55, 40"],
+      leaves: ["#58613b", "#777449", "#9a8950"],
+    },
+    moonlit: {
+      sky: ["#152f45", "#315767", "#172e3b"],
+      sunlight: "164, 221, 218",
+      trees: "12, 31, 44",
+      ridge: "22, 57, 65",
+      floor: ["46, 99, 94", "12, 37, 49"],
+      leaves: ["#285b61", "#34747a", "#518b82"],
+    },
+  };
   let width = 0;
   let height = 0;
   let collected = 0;
   let elapsed = 0;
   let lastFrame = 0;
+  let gameState = "menu";
+  let selectedLevel = "canopy";
 
   const leafClusters = [
     { x: 0.02, y: 0.36, scale: 1.1, flip: 1 },
@@ -81,20 +115,21 @@
   }
 
   function drawJungle(time) {
+    const palette = levels[selectedLevel];
     const sky = context.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, "#173d3a");
-    sky.addColorStop(0.55, "#39704f");
-    sky.addColorStop(1, "#173e32");
+    sky.addColorStop(0, palette.sky[0]);
+    sky.addColorStop(0.55, palette.sky[1]);
+    sky.addColorStop(1, palette.sky[2]);
     context.fillStyle = sky;
     context.fillRect(0, 0, width, height);
 
     const light = context.createRadialGradient(width * 0.52, height * 0.16, 5, width * 0.52, height * 0.2, height * 0.78);
-    light.addColorStop(0, "rgba(211, 237, 136, 0.2)");
-    light.addColorStop(1, "rgba(211, 237, 136, 0)");
+    light.addColorStop(0, `rgba(${palette.sunlight}, 0.2)`);
+    light.addColorStop(1, `rgba(${palette.sunlight}, 0)`);
     context.fillStyle = light;
     context.fillRect(0, 0, width, height);
 
-    context.fillStyle = "rgba(15, 48, 43, 0.48)";
+    context.fillStyle = `rgba(${palette.trees}, 0.48)`;
     for (let index = 0; index < 8; index += 1) {
       const x = (index / 7) * width;
       const trunkWidth = width * 0.035;
@@ -104,7 +139,7 @@
       context.fill();
     }
 
-    context.fillStyle = "rgba(23, 67, 47, 0.75)";
+    context.fillStyle = `rgba(${palette.ridge}, 0.75)`;
     context.beginPath();
     context.moveTo(0, height * 0.66);
     context.quadraticCurveTo(width * 0.2, height * 0.47, width * 0.38, height * 0.68);
@@ -115,8 +150,8 @@
     context.fill();
 
     const floor = context.createLinearGradient(0, height * 0.65, 0, height);
-    floor.addColorStop(0, "rgba(70, 111, 58, 0.5)");
-    floor.addColorStop(1, "rgba(17, 54, 41, 0.92)");
+    floor.addColorStop(0, `rgba(${palette.floor[0]}, 0.5)`);
+    floor.addColorStop(1, `rgba(${palette.floor[1]}, 0.92)`);
     context.fillStyle = floor;
     context.fillRect(0, height * 0.65, width, height * 0.35);
 
@@ -137,12 +172,12 @@
       const sway = Math.sin(time * 0.75 + leaf.x * 11) * 0.035;
       const x = leaf.x * width;
       const y = leaf.y * height;
-      drawLeaf(x, y, leaf.scale, leaf.flip, "#245b3e", sway - 0.18);
-      drawLeaf(x + 14 * leaf.flip, y + 10, leaf.scale * 0.75, -leaf.flip, "#367449", sway + 0.15);
-      drawLeaf(x + 5, y + 23, leaf.scale * 0.63, leaf.flip, "#4a8750", sway + 0.42);
+      drawLeaf(x, y, leaf.scale, leaf.flip, palette.leaves[0], sway - 0.18);
+      drawLeaf(x + 14 * leaf.flip, y + 10, leaf.scale * 0.75, -leaf.flip, palette.leaves[1], sway + 0.15);
+      drawLeaf(x + 5, y + 23, leaf.scale * 0.63, leaf.flip, palette.leaves[2], sway + 0.42);
     }
 
-    context.strokeStyle = "rgba(128, 178, 104, 0.48)";
+    context.strokeStyle = `rgba(${palette.sunlight}, 0.3)`;
     context.lineWidth = 2;
     for (let index = 0; index < 4; index += 1) {
       const startX = width * (0.09 + index * 0.27);
@@ -155,7 +190,7 @@
       context.stroke();
     }
 
-    context.fillStyle = "rgba(225, 238, 165, 0.58)";
+    context.fillStyle = `rgba(${palette.sunlight}, 0.58)`;
     for (let index = 0; index < 18; index += 1) {
       const x = (index * 127 + 41) % width;
       const y = (index * 83 + 70) % (height * 0.78);
@@ -328,7 +363,7 @@
   function frame(timestamp) {
     const delta = Math.min((timestamp - (lastFrame || timestamp)) / 1000, 0.04);
     lastFrame = timestamp;
-    update(delta);
+    if (gameState === "playing") update(delta);
     drawJungle(elapsed);
     for (const shard of shards) drawShard(shard, elapsed);
     drawChameleon(elapsed);
@@ -367,6 +402,46 @@
     button.addEventListener("pointerup", release);
     button.addEventListener("pointercancel", release);
     button.addEventListener("lostpointercapture", release);
+  });
+
+  function startGame() {
+    instructionsDialog.close();
+    menu.hidden = true;
+    document.body.classList.add("is-playing");
+    gameState = "playing";
+    keys.clear();
+    collected = 0;
+    elapsed = 0;
+    player.x = width * 0.5;
+    player.y = height * 0.62;
+    shards.length = 0;
+    particles.length = 0;
+    for (let index = 0; index < 3; index += 1) shards.push(createShard());
+    shardCounter.textContent = "00";
+    timeCounter.textContent = "00:00";
+  }
+
+  function showMenu() {
+    gameState = "menu";
+    keys.clear();
+    menu.hidden = false;
+    document.body.classList.remove("is-playing");
+  }
+
+  startButton.addEventListener("click", startGame);
+  dialogStartButton.addEventListener("click", startGame);
+  menuButton.addEventListener("click", showMenu);
+  instructionsButton.addEventListener("click", () => instructionsDialog.showModal());
+
+  document.querySelectorAll("[data-level]").forEach((option) => {
+    option.addEventListener("click", () => {
+      selectedLevel = option.dataset.level;
+      document.querySelectorAll("[data-level]").forEach((levelOption) => {
+        const isSelected = levelOption === option;
+        levelOption.classList.toggle("is-selected", isSelected);
+        levelOption.setAttribute("aria-checked", String(isSelected));
+      });
+    });
   });
 
   window.addEventListener("resize", resizeCanvas);
