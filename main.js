@@ -75,11 +75,10 @@
   const particles = [];
   const relays = [
     { id: "bloom", x: 0.17, y: 0.48, color: "#ff9bc4", glow: "255, 155, 196", pigment: pigments.bloom, phase: 0.3 },
-    { id: "lagoon", x: 0.4, y: 0.34, color: "#75f0d4", glow: "117, 240, 212", pigment: pigments.lagoon, phase: 1.8 },
-    { id: "orchid", x: 0.66, y: 0.53, color: "#c4a0ff", glow: "196, 160, 255", pigment: pigments.orchid, phase: 3.2 },
-    { id: "canopy", x: 0.84, y: 0.39, color: "#e2f583", glow: "226, 245, 131", pigment: pigments.canopy, phase: 4.7 },
+    { id: "lagoon", x: 0.5, y: 0.34, color: "#75f0d4", glow: "117, 240, 212", pigment: pigments.lagoon, phase: 1.8 },
+    { id: "orchid", x: 0.83, y: 0.48, color: "#c4a0ff", glow: "196, 160, 255", pigment: pigments.orchid, phase: 3.2 },
   ];
-  const relayLinks = [[0, 1], [1, 2], [2, 3]];
+  const relayLinks = [[0, 1], [1, 2]];
   const glowPlants = [
     { x: 0.08, y: 0.8, color: "#ff9bc4", glow: "255, 155, 196", phase: 0.2 },
     { x: 0.29, y: 0.88, color: "#75f0d4", glow: "117, 240, 212", phase: 1.4 },
@@ -133,6 +132,8 @@
   let audioScheduler = null;
   let targetRelayId = null;
   let relayFeedbackUntil = 0;
+  let relaySequenceIndex = 0;
+  let nextRequiredBeatNumber = 0;
 
   function updateSoundButton() {
     rhythmToggle.setAttribute("aria-pressed", String(soundEnabled));
@@ -227,7 +228,10 @@
     const beatNumber = Math.floor((timestamp - rhythmOrigin) / beatDuration);
     const currentBeat = beatNumber % beatLamps.length;
     const phase = ((timestamp - rhythmOrigin) % beatDuration) / beatDuration;
-    const windowOpen = currentBeat === 0 && phase * beatDuration <= activationWindow;
+    const windowOpen = relaySequenceIndex < relays.length
+      && currentBeat === relaySequenceIndex
+      && beatNumber >= nextRequiredBeatNumber
+      && phase * beatDuration <= activationWindow;
     beatLamps.forEach((lamp, index) => {
       const active = index === currentBeat;
       lamp.classList.toggle("is-lit", active);
@@ -263,12 +267,19 @@
       return;
     }
 
+    const expectedRelay = relays[relaySequenceIndex];
+    if (relay !== expectedRelay) {
+      resetRelaySequence(`OUT OF ORDER — ${expectedRelay.id.toUpperCase()} MUST GO FIRST`);
+      return;
+    }
+
     const elapsedRhythm = timestamp - rhythmOrigin;
-    const currentBeat = Math.floor(elapsedRhythm / beatDuration);
-    const beatPhase = elapsedRhythm - currentBeat * beatDuration;
-    const isDownbeat = currentBeat >= 0 && currentBeat % 4 === 0 && beatPhase <= activationWindow;
-    if (!rhythmActive || !isDownbeat) {
-      setRelayGuidance("MISSED — TRY AGAIN ON BEAT 1", "", 900);
+    const beatNumber = Math.floor(elapsedRhythm / beatDuration);
+    const currentBeat = beatNumber % beatLamps.length;
+    const beatPhase = elapsedRhythm - beatNumber * beatDuration;
+    const isExpectedBeat = beatNumber >= nextRequiredBeatNumber && currentBeat === relaySequenceIndex;
+    if (!rhythmActive || beatNumber < 0 || !isExpectedBeat || beatPhase > activationWindow) {
+      resetRelaySequence(`OFF BEAT — RESTART AT ${relays[0].id.toUpperCase()}`);
       return;
     }
 
@@ -277,42 +288,65 @@
     targetRelayId = null;
     moveTarget = null;
     burst(relay.x * width, relay.y * height, relay.color);
-    setRelayGuidance(`${relay.id.toUpperCase()} RELAY SYNCED!`, "success", 1500);
+    relaySequenceIndex += 1;
+    if (relaySequenceIndex === relays.length) {
+      setRelayGuidance("RHYTHM PATH COMPLETE · 3/3 RELAYS SYNCED", "success", 2400);
+      return;
+    }
+
+    nextRequiredBeatNumber = beatNumber + beatLamps.length;
+    const nextRelay = relays[relaySequenceIndex];
+    setRelayGuidance(
+      `${relaySequenceIndex}/3 SYNCED · NEXT ${nextRelay.id.toUpperCase()} · WAIT FOR BEAT ${relaySequenceIndex + 1}`,
+      "success",
+      1500,
+    );
+  }
+
+  function resetRelaySequence(message) {
+    for (const relay of relays) relay.activated = false;
+    relaySequenceIndex = 0;
+    nextRequiredBeatNumber = 0;
+    player.pigment = pigments.canopy;
+    targetRelayId = null;
+    moveTarget = null;
+    setRelayGuidance(`${message} · SEQUENCE RESET`, "", 1500);
   }
 
   function updateRelayTarget() {
+    if (relaySequenceIndex >= relays.length) {
+      targetRelayId = null;
+      if (performance.now() >= relayFeedbackUntil) {
+        setRelayGuidance("RHYTHM PATH COMPLETE · 3/3 RELAYS SYNCED", "success");
+      }
+      return;
+    }
+
+    const expectedRelay = relays[relaySequenceIndex];
     let target = relays.find((relay) => relay.id === targetRelayId);
     if (target?.activated) {
       targetRelayId = null;
       target = null;
     }
 
-    if (!target) {
-      const nearest = relays
-        .filter((relay) => !relay.activated)
-        .map((relay) => ({
-          relay,
-          distance: Math.hypot(player.x - relay.x * width, player.y - relay.y * height),
-        }))
-        .filter((candidate) => candidate.distance <= 42)
-        .sort((a, b) => a.distance - b.distance)[0];
-      if (nearest) {
-        target = nearest.relay;
-        targetRelayId = target.id;
-      }
+    if (!target && Math.hypot(player.x - expectedRelay.x * width, player.y - expectedRelay.y * height) <= 42) {
+      target = expectedRelay;
+      targetRelayId = target.id;
     }
 
     if (performance.now() < relayFeedbackUntil) return;
     if (!target) {
-      setRelayGuidance("CLICK A RELAY TO SET A TARGET");
+      setRelayGuidance(`STEP ${relaySequenceIndex + 1}/3 · TARGET ${expectedRelay.id.toUpperCase()} · WAIT FOR BEAT ${relaySequenceIndex + 1}`);
       return;
     }
 
     const distance = Math.hypot(player.x - target.x * width, player.y - target.y * height);
-    if (distance <= 42) {
-      setRelayGuidance(`TARGET ${target.id.toUpperCase()} · PRESS E/SPACE ON BEAT 1`, "ready");
+    if (target !== expectedRelay) {
+      setRelayGuidance(`OUT OF ORDER · ${expectedRelay.id.toUpperCase()} IS NEXT`);
+    } else if (distance <= 42) {
+      setRelayGuidance(`STEP ${relaySequenceIndex + 1}/3 · ${target.id.toUpperCase()} · WAIT FOR BEAT ${relaySequenceIndex + 1}`, "ready");
     } else {
-      setRelayGuidance(`APPROACH ${target.id.toUpperCase()} RELAY`);
+      setRelayGuidance(`APPROACH ${target.id.toUpperCase()} · BEAT ${relaySequenceIndex + 1} NEXT`);
     }
   }
 
@@ -473,9 +507,10 @@
       const y = relay.y * height;
       const activated = relay.activated === true;
       const targeted = relay.id === targetRelayId;
+      const expected = relays[relaySequenceIndex] === relay;
       const pulse = 1 + (Math.sin(time * 3 + relay.phase) + 1) * 0.12;
       const radius = 13 * pulse;
-      const glowRadius = (activated ? 54 : targeted ? 48 : 38) * pulse;
+      const glowRadius = (activated ? 54 : targeted ? 48 : expected ? 44 : 34) * pulse;
       const glow = context.createRadialGradient(x, y, 2, x, y, glowRadius);
       glow.addColorStop(0, `rgba(${relay.glow}, ${activated || targeted ? 0.62 : 0.44})`);
       glow.addColorStop(1, `rgba(${relay.glow}, 0)`);
@@ -501,6 +536,15 @@
         context.arc(x, y, radius + 6, 0, Math.PI * 2);
         context.stroke();
       }
+      if (expected && !activated) {
+        context.strokeStyle = "rgba(255, 255, 235, 0.65)";
+        context.lineWidth = 1;
+        context.setLineDash([3, 4]);
+        context.beginPath();
+        context.arc(x, y, radius + 10, 0, Math.PI * 2);
+        context.stroke();
+        context.setLineDash([]);
+      }
       context.shadowBlur = 0;
       context.fillStyle = activated ? "#fff6cb" : relay.color;
       context.beginPath();
@@ -510,6 +554,11 @@
       context.beginPath();
       context.arc(x - 1.5, y - 2, 1.8, 0, Math.PI * 2);
       context.fill();
+      context.shadowBlur = 0;
+      context.font = '8px "DM Mono", monospace';
+      context.textAlign = "center";
+      context.fillStyle = expected ? "#fff5d5" : "rgba(239, 244, 224, 0.78)";
+      context.fillText(`${String(relays.indexOf(relay) + 1).padStart(2, "0")} ${relay.id.toUpperCase()}`, x, y + radius + 17);
       context.restore();
     }
   }
@@ -954,6 +1003,8 @@
     player.pigment = pigments.canopy;
     targetRelayId = null;
     relayFeedbackUntil = 0;
+    relaySequenceIndex = 0;
+    nextRequiredBeatNumber = 0;
     moveTarget = null;
     for (const relay of relays) relay.activated = false;
     shards.length = 0;
@@ -961,6 +1012,7 @@
     for (let index = 0; index < 3; index += 1) shards.push(createShard());
     shardCounter.textContent = "00";
     timeCounter.textContent = "00:00";
+    setRelayGuidance("STEP 1/3 · BLOOM · WAIT FOR BEAT 1");
     startRhythm();
     canvas.focus();
   }
