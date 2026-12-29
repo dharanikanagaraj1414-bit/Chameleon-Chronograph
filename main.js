@@ -307,6 +307,18 @@
     return relay.hitCount >= relay.requiredHits && relay.syncedTide === relay.requiredTide;
   }
 
+  function isFinalMasterSync() {
+    return selectedLevel === "chroma";
+  }
+
+  function getRelayStepPrefix() {
+    return isFinalMasterSync() ? "MASTER SYNC" : "STEP";
+  }
+
+  function getRelayStepGuidance(step, relay) {
+    return `${getRelayStepPrefix()} ${step}/6 · ${relay.id.toUpperCase()} ${relay.hitCount + 1}/3 · ${relay.requiredTide}`;
+  }
+
   function getNextRelay() {
     const nextRelayId = relaySequence[relaySequenceIndex];
     return relays.find((relay) => relay.id === nextRelayId) || null;
@@ -323,10 +335,11 @@
     const phase = ((timestamp - rhythmOrigin) % beatDuration) / beatDuration;
     const tideName = getTide(elapsed).name;
     const nextRelay = getNextRelay();
+    const activeWindow = isFinalMasterSync() ? perfectWindow : activationWindow;
     const availableRelays = nextRelay
       && nextRelay.requiredTide === tideName
       && isRelayActivationBeat(nextRelay, beatNumber)
-      && phase * beatDuration <= activationWindow
+      && phase * beatDuration <= activeWindow
       ? [nextRelay]
       : [];
     const windowOpen = availableRelays.length > 0;
@@ -337,7 +350,10 @@
     });
     rhythmCount.textContent = `BEAT ${String(currentBeat + 1).padStart(2, "0")} / 04`;
     const activationTargets = availableRelays.map((relay) => relay.id.toUpperCase()).join(" and ");
-    rhythmLights.setAttribute("aria-label", `Beat ${currentBeat + 1} of 4${windowOpen ? `, activation window for ${activationTargets}` : ""}`);
+    const windowDescription = isFinalMasterSync()
+      ? `, perfect master-beat window for ${activationTargets}`
+      : `, activation window for ${activationTargets}`;
+    rhythmLights.setAttribute("aria-label", `Beat ${currentBeat + 1} of 4${windowOpen ? windowDescription : ""}`);
     rhythmLights.style.setProperty("--beat-intensity", String(1 - phase * 0.65));
   }
 
@@ -403,7 +419,7 @@
     if (relay !== expectedRelay) {
       registerMiss(
         `${expectedRelay.id.toUpperCase()} MUST GO NEXT`,
-        `STEP ${relaySequenceIndex + 1}/6 · ${expectedRelay.id.toUpperCase()} NEXT`,
+        `${getRelayStepPrefix()} ${relaySequenceIndex + 1}/6 · ${expectedRelay.id.toUpperCase()} NEXT`,
         1100,
       );
       return;
@@ -433,14 +449,27 @@
     const beatPhase = getRelayBeatPhase(relay, timestamp);
     if (beatPhase === null) {
       registerMiss(
-        `${relay.id.toUpperCase()} RELAY · ${relay.intervalBeats}-BEAT CYCLE`,
-        `${relay.id.toUpperCase()} · ${relay.requiredTide} · ${relayIntervalLabel(relay)}`,
+        isFinalMasterSync()
+          ? `${relay.id.toUpperCase()} · MASTER BEAT WINDOW MISSED`
+          : `${relay.id.toUpperCase()} RELAY · ${relay.intervalBeats}-BEAT CYCLE`,
+        isFinalMasterSync()
+          ? getRelayStepGuidance(relaySequenceIndex + 1, relay)
+          : `${relay.id.toUpperCase()} · ${relay.requiredTide} · ${relayIntervalLabel(relay)}`,
         900,
       );
       return;
     }
 
     const grade = beatPhase <= perfectWindow ? "perfect" : "good";
+    if (isFinalMasterSync() && grade !== "perfect") {
+      registerMiss(
+        "MASTER BEAT MISSED · PERFECT HIT REQUIRED",
+        getRelayStepGuidance(relaySequenceIndex + 1, relay),
+        900,
+      );
+      return;
+    }
+
     showTimingFeedback(grade, `${relay.id.toUpperCase()} ${relay.hitCount + 1}/3 · ${relay.requiredTide}`);
     relay.hitCount += 1;
     relay.syncedTide = tideName;
@@ -450,17 +479,17 @@
     burst(relayPosition.x, relayPosition.y, relay.color);
     relaySequenceIndex += 1;
     if (allRelaysSyncedWithTides()) {
-      setRelayGuidance("STAGGERED SEQUENCE COMPLETE · 6/6", "success", 2400);
+      setRelayGuidance(
+        isFinalMasterSync() ? "MASTER SYNC COMPLETE · 6/6" : "STAGGERED SEQUENCE COMPLETE · 6/6",
+        "success",
+        2400,
+      );
       showLevelVictory();
       return;
     }
 
     const nextRelay = getNextRelay();
-    setRelayGuidance(
-      `STEP ${relaySequenceIndex + 1}/6 · ${nextRelay.id.toUpperCase()} ${nextRelay.hitCount + 1}/3 · ${nextRelay.requiredTide}`,
-      "success",
-      1500,
-    );
+    setRelayGuidance(getRelayStepGuidance(relaySequenceIndex + 1, nextRelay), "success", 1500);
   }
 
   function updateRelayTarget() {
@@ -468,7 +497,10 @@
     if (!expectedRelay) {
       targetRelayId = null;
       if (performance.now() >= relayFeedbackUntil) {
-        setRelayGuidance("STAGGERED SEQUENCE COMPLETE · 6/6", "success");
+        setRelayGuidance(
+          isFinalMasterSync() ? "MASTER SYNC COMPLETE · 6/6" : "STAGGERED SEQUENCE COMPLETE · 6/6",
+          "success",
+        );
       }
       return;
     }
@@ -489,12 +521,12 @@
 
     if (performance.now() < relayFeedbackUntil) return;
     if (!target) {
-      setRelayGuidance(`STEP ${relaySequenceIndex + 1}/6 · ${expectedRelay.id.toUpperCase()} ${expectedRelay.hitCount + 1}/3 · ${expectedRelay.requiredTide}`);
+      setRelayGuidance(getRelayStepGuidance(relaySequenceIndex + 1, expectedRelay));
       return;
     }
 
     if (target !== expectedRelay) {
-      setRelayGuidance(`STEP ${relaySequenceIndex + 1}/6 · ${expectedRelay.id.toUpperCase()} MUST GO NEXT`);
+      setRelayGuidance(`${getRelayStepPrefix()} ${relaySequenceIndex + 1}/6 · ${expectedRelay.id.toUpperCase()} MUST GO NEXT`);
       return;
     }
 
@@ -1528,7 +1560,7 @@
     for (let index = 0; index < 3; index += 1) shards.push(createShard());
     shardCounter.textContent = "00";
     timeCounter.textContent = "00:00";
-    setRelayGuidance("STEP 1/6 · BLOOM 1/3 · EBB");
+    setRelayGuidance(getRelayStepGuidance(1, getNextRelay()));
     startRhythm();
     canvas.focus();
   }

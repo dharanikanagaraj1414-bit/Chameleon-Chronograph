@@ -32,7 +32,7 @@
       </header>
 
       <section class="game-frame" aria-label="Game area">
-        <canvas id="game-canvas" tabindex="0" aria-label="A mysterious jungle with moving relay nodes. Repeat Bloom on Ebb then Orchid on Flood three times for six timed hits. Bloom pulses every 2 beats; Orchid every 3. Each missed activation raises predator pressure; complete all six hits before it peaks. The final Chroma Wilds path adds split glowing lanes, tide-driven vine flows, and camouflaged predators.">
+        <canvas id="game-canvas" tabindex="0" aria-label="A mysterious jungle with moving relay nodes. Repeat Bloom on Ebb then Orchid on Flood three times for six timed hits. Bloom pulses every 2 beats; Orchid every 3. Each missed activation raises predator pressure; complete all six hits before it peaks. The final Chroma Wilds path adds split glowing lanes, tide-driven vine flows, camouflaged predators, and a sequential perfect-beat synchronization challenge.">
           Your browser does not support HTML canvas.
         </canvas>
         <div class="canvas-badge" aria-hidden="true">
@@ -137,7 +137,7 @@
               </button>
               <button class="level-option" type="button" role="radio" aria-checked="false" data-level="chroma">
                 <span class="level-art chroma-art" aria-hidden="true"><span>04</span></span>
-                <span class="level-copy"><strong>Chroma Wilds</strong><small>Split lanes · hidden hunters</small></span>
+                <span class="level-copy"><strong>Chroma Wilds</strong><small>Perfect master beat · twin lanes</small></span>
                 <span class="level-check" aria-hidden="true">✓</span>
               </button>
             </div>
@@ -165,6 +165,7 @@
       <div class="instruction-row"><span class="instruction-key">RELAYS</span><span>Repeat Bloom → Orchid three times (6 hits total). Bloom pulses every 2 beats during Ebb; Orchid every 3 during Flood</span></div>
       <div class="instruction-row"><span class="instruction-key">SYNC</span><span>Use E/Space or tap the nearby target during its glowing beat window</span></div>
       <div class="instruction-row"><span class="instruction-key">PRESSURE</span><span>A missed activation raises pressure by one. Hits keep their progress, but five misses end the run</span></div>
+      <div class="instruction-row"><span class="instruction-key">FINAL SYNC</span><span>In Chroma Wilds, hit Bloom and Orchid one at a time on the perfect master-beat window. Late hits raise pressure and do not advance the sequence</span></div>
       <div class="instruction-row"><span class="instruction-key">TOUCH</span><span>Use the on-screen arrows on mobile</span></div>
       <button class="start-button dialog-start" id="dialog-start-button" type="button"><span>Sounds lovely</span><span class="button-arrow" aria-hidden="true">↗</span></button>
     </dialog>
