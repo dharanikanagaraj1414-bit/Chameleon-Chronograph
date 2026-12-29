@@ -15,7 +15,7 @@
   }
 
   const keys = new Set();
-  const player = { x: 0, y: 0, facing: 1, speed: 245 };
+  const player = { x: 0, y: 0, vx: 0, vy: 0, facing: 1, speed: 245 };
   const shards = [];
   const particles = [];
   const levels = {
@@ -81,8 +81,8 @@
         shards.push(createShard());
       }
     } else {
-      player.x = Math.min(Math.max(player.x, 28), width - 28);
-      player.y = Math.min(Math.max(player.y, 90), height - 34);
+      player.x = Math.min(Math.max(player.x, 44), width - 44);
+      player.y = Math.min(Math.max(player.y, 30), height - 34);
     }
   }
 
@@ -233,27 +233,53 @@
   }
 
   function drawChameleon(time) {
+    const movement = Math.hypot(player.vx, player.vy);
+    const moving = movement > 12;
+    const gait = moving ? Math.sin(time * 13) : Math.sin(time * 2.4) * 0.12;
+    const bob = moving ? Math.abs(Math.sin(time * 13)) * 2.2 : Math.sin(time * 2.4) * 0.8;
     const blink = Math.sin(time * 0.8 + 1) > 0.985;
+
     context.save();
-    context.translate(player.x, player.y);
-    context.scale(player.facing, 1);
-    context.globalAlpha = 0.2;
+    context.globalAlpha = 0.22;
     context.fillStyle = "#102a27";
     context.beginPath();
-    context.ellipse(0, 24, 31, 7, 0, 0, Math.PI * 2);
+    context.ellipse(player.x, player.y + 23, 31, 7, 0, 0, Math.PI * 2);
     context.fill();
-    context.globalAlpha = 1;
+    context.restore();
+
+    context.save();
+    context.translate(player.x, player.y - bob);
+    context.rotate(Math.max(-0.13, Math.min(0.13, player.vy / player.speed * 0.13)));
+    context.scale(player.facing, 1);
 
     context.strokeStyle = "#8bc763";
-    context.lineWidth = 8;
+    context.lineWidth = 8.5;
     context.lineCap = "round";
     context.beginPath();
-    context.moveTo(-20, 2);
-    context.bezierCurveTo(-43, -9, -43, 19, -25, 16);
-    context.bezierCurveTo(-12, 14, -24, 2, -32, 8);
+    context.moveTo(-19, 2);
+    context.bezierCurveTo(-35, -8 + gait * 0.45, -48, 17 + gait * 0.35, -29, 17);
+    context.bezierCurveTo(-13, 17, -23, 3, -33, 8);
     context.stroke();
 
-    context.fillStyle = "#87c95f";
+    for (const [legX, phase] of [[-14, 0], [12, Math.PI]]) {
+      const step = moving ? Math.sin(time * 13 + phase) * 4.5 : 0;
+      context.strokeStyle = "#6eaf53";
+      context.lineWidth = 4;
+      context.beginPath();
+      context.moveTo(legX, 9);
+      context.quadraticCurveTo(legX + step * 0.5, 14, legX + step, 17);
+      context.stroke();
+      context.fillStyle = "#8bc763";
+      context.beginPath();
+      context.ellipse(legX + step, 18, 5, 3, 0, 0, Math.PI * 2);
+      context.fill();
+    }
+
+    const body = context.createLinearGradient(-17, -13, 20, 20);
+    body.addColorStop(0, "#a9df6c");
+    body.addColorStop(0.48, "#86c85c");
+    body.addColorStop(1, "#62a94d");
+    context.fillStyle = body;
     context.beginPath();
     context.ellipse(0, 3, 27, 17, 0, 0, Math.PI * 2);
     context.fill();
@@ -266,33 +292,39 @@
     context.beginPath();
     context.ellipse(18, -9, 15, 13, 0, 0, Math.PI * 2);
     context.fill();
+    context.fillStyle = "#8aca61";
+    context.beginPath();
+    context.ellipse(29, -6, 9, 6, 0.08, 0, Math.PI * 2);
+    context.fill();
+
     context.fillStyle = "#c9ec83";
     context.beginPath();
-    context.ellipse(23, -15, 8, blink ? 2 : 8, 0, 0, Math.PI * 2);
+    context.ellipse(22, -16, 8, blink ? 1.5 : 8, 0, 0, Math.PI * 2);
     context.fill();
     if (!blink) {
+      const look = Math.max(-1.5, Math.min(1.5, player.vx * player.facing / player.speed * 1.5));
       context.fillStyle = "#213b2d";
       context.beginPath();
-      context.arc(25, -15, 3.2, 0, Math.PI * 2);
+      context.arc(23 + look, -16, 3.2, 0, Math.PI * 2);
       context.fill();
       context.fillStyle = "#f3f4dc";
       context.beginPath();
-      context.arc(26, -16, 1.1, 0, Math.PI * 2);
+      context.arc(24 + look, -17, 1.1, 0, Math.PI * 2);
       context.fill();
     }
 
-    context.fillStyle = "#75b653";
-    for (const foot of [[-13, 14], [12, 14]]) {
-      context.beginPath();
-      context.ellipse(foot[0], foot[1], 8, 4, 0, 0, Math.PI * 2);
-      context.fill();
-    }
     context.fillStyle = "rgba(46, 103, 55, 0.55)";
     for (const spot of [[-10, -1], [1, -7], [5, 4], [-3, 7]]) {
       context.beginPath();
       context.arc(spot[0], spot[1], 2.1, 0, Math.PI * 2);
       context.fill();
     }
+    context.strokeStyle = "rgba(39, 82, 45, 0.7)";
+    context.lineWidth = 1.2;
+    context.beginPath();
+    context.moveTo(31, -3);
+    context.quadraticCurveTo(35, 0, 31, 1);
+    context.stroke();
     context.restore();
   }
 
@@ -338,13 +370,27 @@
 
     if (horizontal !== 0 || vertical !== 0) {
       const magnitude = Math.hypot(horizontal, vertical);
-      player.x += (horizontal / magnitude) * player.speed * delta;
-      player.y += (vertical / magnitude) * player.speed * delta;
+      horizontal /= magnitude;
+      vertical /= magnitude;
       if (horizontal !== 0) player.facing = Math.sign(horizontal);
     }
 
-    player.x = Math.min(Math.max(player.x, 30), width - 30);
-    player.y = Math.min(Math.max(player.y, 92), height - 32);
+    const easing = 1 - Math.exp(-13 * delta);
+    player.vx += (horizontal * player.speed - player.vx) * easing;
+    player.vy += (vertical * player.speed - player.vy) * easing;
+    if (horizontal === 0 && Math.abs(player.vx) < 1) player.vx = 0;
+    if (vertical === 0 && Math.abs(player.vy) < 1) player.vy = 0;
+
+    player.x += player.vx * delta;
+    player.y += player.vy * delta;
+    if (player.x < 44 || player.x > width - 44) {
+      player.x = Math.min(Math.max(player.x, 44), width - 44);
+      player.vx = 0;
+    }
+    if (player.y < 30 || player.y > height - 34) {
+      player.y = Math.min(Math.max(player.y, 30), height - 34);
+      player.vy = 0;
+    }
 
     for (let index = shards.length - 1; index >= 0; index -= 1) {
       const shard = shards[index];
@@ -414,6 +460,8 @@
     elapsed = 0;
     player.x = width * 0.5;
     player.y = height * 0.62;
+    player.vx = 0;
+    player.vy = 0;
     shards.length = 0;
     particles.length = 0;
     for (let index = 0; index < 3; index += 1) shards.push(createShard());
