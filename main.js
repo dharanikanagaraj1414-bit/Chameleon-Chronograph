@@ -284,7 +284,12 @@
     if (elapsedRhythm < 0) return null;
     const beatNumber = Math.floor(elapsedRhythm / beatDuration);
     const beatPhase = elapsedRhythm - beatNumber * beatDuration;
-    return isRelayActivationBeat(relay, beatNumber) && beatPhase <= activationWindow ? beatPhase : null;
+    if (isRelayActivationBeat(relay, beatNumber) && beatPhase <= activationWindow) return beatPhase;
+    if (isFinalMasterSync() && isRelayActivationBeat(relay, beatNumber + 1)) {
+      const timeToNextBeat = beatDuration - beatPhase;
+      if (timeToNextBeat <= perfectWindow) return -timeToNextBeat;
+    }
+    return null;
   }
 
   function isRelayActivationBeat(relay, beatNumber) {
@@ -333,25 +338,30 @@
     const beatNumber = Math.floor((timestamp - rhythmOrigin) / beatDuration);
     const currentBeat = beatNumber % beatLamps.length;
     const phase = ((timestamp - rhythmOrigin) % beatDuration) / beatDuration;
+    const phaseMs = phase * beatDuration;
     const tideName = getTide(elapsed).name;
     const nextRelay = getNextRelay();
     const activeWindow = isFinalMasterSync() ? perfectWindow : activationWindow;
-    const availableRelays = nextRelay
+    const currentBeatWindow = nextRelay
       && nextRelay.requiredTide === tideName
       && isRelayActivationBeat(nextRelay, beatNumber)
-      && phase * beatDuration <= activeWindow
-      ? [nextRelay]
-      : [];
-    const windowOpen = availableRelays.length > 0;
+      && phaseMs <= activeWindow;
+    const nextBeatWindow = isFinalMasterSync()
+      && nextRelay
+      && nextRelay.requiredTide === tideName
+      && isRelayActivationBeat(nextRelay, beatNumber + 1)
+      && beatDuration - phaseMs <= perfectWindow;
+    const windowOpen = Boolean(currentBeatWindow || nextBeatWindow);
+    const targetBeat = nextBeatWindow ? (currentBeat + 1) % beatLamps.length : currentBeat;
     beatLamps.forEach((lamp, index) => {
       const active = index === currentBeat;
       lamp.classList.toggle("is-lit", active);
-      lamp.classList.toggle("is-downbeat", active && windowOpen);
+      lamp.classList.toggle("is-downbeat", index === targetBeat && windowOpen);
     });
     rhythmCount.textContent = `BEAT ${String(currentBeat + 1).padStart(2, "0")} / 04`;
-    const activationTargets = availableRelays.map((relay) => relay.id.toUpperCase()).join(" and ");
+    const activationTargets = windowOpen && nextRelay ? nextRelay.id.toUpperCase() : "";
     const windowDescription = isFinalMasterSync()
-      ? `, perfect master-beat window for ${activationTargets}`
+      ? `, perfect master-beat window for ${activationTargets}${nextBeatWindow ? ` on beat ${targetBeat + 1}` : ""}`
       : `, activation window for ${activationTargets}`;
     rhythmLights.setAttribute("aria-label", `Beat ${currentBeat + 1} of 4${windowOpen ? windowDescription : ""}`);
     rhythmLights.style.setProperty("--beat-intensity", String(1 - phase * 0.65));
@@ -460,7 +470,7 @@
       return;
     }
 
-    const grade = beatPhase <= perfectWindow ? "perfect" : "good";
+    const grade = Math.abs(beatPhase) <= perfectWindow ? "perfect" : "good";
     if (isFinalMasterSync() && grade !== "perfect") {
       registerMiss(
         "MASTER BEAT MISSED · PERFECT HIT REQUIRED",
