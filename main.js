@@ -71,15 +71,18 @@
   const shards = [];
   const particles = [];
   const relays = [
-    { id: "bloom", x: 0.17, y: 0.48, color: "#ff9bc4", glow: "255, 155, 196", pigment: pigments.bloom, intervalBeats: 2, offsetBeat: 0, requiredTide: "EBB", phase: 0.3 },
-    { id: "orchid", x: 0.83, y: 0.48, color: "#c4a0ff", glow: "196, 160, 255", pigment: pigments.orchid, intervalBeats: 3, offsetBeat: 2, requiredTide: "FLOOD", phase: 3.2 },
+    { id: "bloom", x: 0.17, y: 0.48, travelX: 0.045, travelY: 0.04, color: "#ff9bc4", glow: "255, 155, 196", pigment: pigments.bloom, intervalBeats: 2, offsetBeat: 0, requiredTide: "EBB", phase: 0.3 },
+    { id: "orchid", x: 0.83, y: 0.48, travelX: 0.045, travelY: 0.04, color: "#c4a0ff", glow: "196, 160, 255", pigment: pigments.orchid, intervalBeats: 3, offsetBeat: 2, requiredTide: "FLOOD", phase: 3.2 },
   ];
   const relayLinks = [[0, 1]];
   const glowPlants = [
     { x: 0.08, y: 0.8, color: "#ff9bc4", glow: "255, 155, 196", phase: 0.2 },
+    { x: 0.16, y: 0.68, color: "#a6f1c0", glow: "166, 241, 192", phase: 0.9 },
     { x: 0.29, y: 0.88, color: "#75f0d4", glow: "117, 240, 212", phase: 1.4 },
     { x: 0.52, y: 0.79, color: "#c4a0ff", glow: "196, 160, 255", phase: 2.7 },
+    { x: 0.46, y: 0.9, color: "#ffbd72", glow: "255, 189, 114", phase: 3.4 },
     { x: 0.74, y: 0.88, color: "#e2f583", glow: "226, 245, 131", phase: 3.8 },
+    { x: 0.88, y: 0.69, color: "#8ad8ff", glow: "138, 216, 255", phase: 4.5 },
     { x: 0.94, y: 0.79, color: "#ffb78d", glow: "255, 183, 141", phase: 5.1 },
   ];
   const levels = {
@@ -262,6 +265,14 @@
     return `EVERY ${relay.intervalBeats} BEATS`;
   }
 
+  function getRelayPosition(relay, time = elapsed) {
+    const phase = time * 0.48 + relay.phase;
+    return {
+      x: (relay.x + Math.cos(phase) * relay.travelX) * width,
+      y: (relay.y + Math.sin(phase) * relay.travelY) * height,
+    };
+  }
+
   function isRelaySynced(relay) {
     return relay.activated === true && relay.syncedTide === relay.requiredTide;
   }
@@ -326,7 +337,8 @@
       return;
     }
 
-    const distance = Math.hypot(player.x - relay.x * width, player.y - relay.y * height);
+    const relayPosition = getRelayPosition(relay);
+    const distance = Math.hypot(player.x - relayPosition.x, player.y - relayPosition.y);
     if (distance > 42) {
       showTimingFeedback("missed", "MOVE CLOSER TO THE TARGET RELAY");
       setRelayGuidance(`APPROACH ${relay.id.toUpperCase()} RELAY`, "", 900);
@@ -359,7 +371,7 @@
     player.pigment = relay.pigment;
     targetRelayId = null;
     moveTarget = null;
-    burst(relay.x * width, relay.y * height, relay.color);
+    burst(relayPosition.x, relayPosition.y, relay.color);
     const syncedCount = relays.filter(isRelaySynced).length;
     if (allRelaysSyncedWithTides()) {
       setRelayGuidance("BOTH RELAYS SYNCED WITH THE TIDES", "success", 2400);
@@ -388,8 +400,10 @@
     }
 
     if (!target) {
-      target = unsyncedRelays.find((relay) =>
-        Math.hypot(player.x - relay.x * width, player.y - relay.y * height) <= 42);
+      target = unsyncedRelays.find((relay) => {
+        const position = getRelayPosition(relay);
+        return Math.hypot(player.x - position.x, player.y - position.y) <= 42;
+      });
     }
     if (target && targetRelayId === null) {
       targetRelayId = target.id;
@@ -404,7 +418,8 @@
       return;
     }
 
-    const distance = Math.hypot(player.x - target.x * width, player.y - target.y * height);
+    const position = getRelayPosition(target);
+    const distance = Math.hypot(player.x - position.x, player.y - position.y);
     if (distance <= 42) {
       if (getTide(elapsed).name !== target.requiredTide) {
         setRelayGuidance(`${target.id.toUpperCase()} · WAIT FOR ${target.requiredTide} TIDE`);
@@ -419,11 +434,16 @@
   const leafClusters = [
     { x: 0.02, y: 0.36, scale: 1.1, flip: 1 },
     { x: 0.12, y: 0.18, scale: 0.72, flip: -1 },
+    { x: 0.21, y: 0.08, scale: 0.68, flip: 1 },
     { x: 0.26, y: 0.31, scale: 0.65, flip: 1 },
+    { x: 0.34, y: 0.12, scale: 0.62, flip: -1 },
     { x: 0.44, y: 0.22, scale: 0.58, flip: -1 },
+    { x: 0.55, y: 0.11, scale: 0.76, flip: 1 },
     { x: 0.62, y: 0.3, scale: 0.74, flip: 1 },
+    { x: 0.72, y: 0.1, scale: 0.64, flip: -1 },
     { x: 0.83, y: 0.18, scale: 0.86, flip: -1 },
     { x: 0.98, y: 0.35, scale: 1.12, flip: -1 },
+    { x: 0.9, y: 0.55, scale: 0.68, flip: 1 },
     { x: 0.18, y: 0.78, scale: 0.72, flip: 1 },
     { x: 0.42, y: 0.87, scale: 0.65, flip: -1 },
     { x: 0.76, y: 0.82, scale: 0.82, flip: 1 },
@@ -525,13 +545,33 @@
   }
 
   function drawRelayNetwork(time) {
+    for (const relay of relays) {
+      const centerX = relay.x * width;
+      const centerY = relay.y * height;
+      const hue = (time * 24 + relay.phase * 20) % 360;
+      context.save();
+      context.beginPath();
+      context.ellipse(centerX, centerY, relay.travelX * width, relay.travelY * height, 0, 0, Math.PI * 2);
+      context.strokeStyle = "rgba(10, 34, 31, 0.72)";
+      context.lineWidth = 5;
+      context.stroke();
+      context.strokeStyle = `hsla(${hue}, 72%, 66%, 0.44)`;
+      context.lineWidth = 1.8;
+      context.shadowColor = `hsl(${hue}, 78%, 70%)`;
+      context.shadowBlur = 7;
+      context.stroke();
+      context.restore();
+    }
+
     for (const [fromIndex, toIndex] of relayLinks) {
       const from = relays[fromIndex];
       const to = relays[toIndex];
-      const startX = from.x * width;
-      const startY = from.y * height;
-      const endX = to.x * width;
-      const endY = to.y * height;
+      const fromPosition = getRelayPosition(from, time);
+      const toPosition = getRelayPosition(to, time);
+      const startX = fromPosition.x;
+      const startY = fromPosition.y;
+      const endX = toPosition.x;
+      const endY = toPosition.y;
       const dx = endX - startX;
       const dy = endY - startY;
       const bend = Math.sin(time * 0.8 + from.phase) * 9;
@@ -549,13 +589,15 @@
       context.lineWidth = 9;
       context.stroke();
       const vineGradient = context.createLinearGradient(startX, startY, endX, endY);
+      const hue = (time * 24 + from.phase * 20) % 360;
       vineGradient.addColorStop(0, from.color);
-      vineGradient.addColorStop(0.5, "#a9e77f");
+      vineGradient.addColorStop(0.32, `hsl(${hue}, 82%, 72%)`);
+      vineGradient.addColorStop(0.68, `hsl(${(hue + 82) % 360}, 76%, 66%)`);
       vineGradient.addColorStop(1, to.color);
       context.strokeStyle = vineGradient;
       context.globalAlpha = 0.88;
       context.lineWidth = 3.5;
-      context.shadowColor = from.color;
+      context.shadowColor = `hsl(${hue}, 82%, 72%)`;
       context.shadowBlur = 8;
       context.stroke();
       context.restore();
@@ -569,8 +611,9 @@
     }
 
     for (const relay of relays) {
-      const x = relay.x * width;
-      const y = relay.y * height;
+      const position = getRelayPosition(relay, time);
+      const x = position.x;
+      const y = position.y;
       const activated = isRelaySynced(relay);
       const targeted = relay.id === targetRelayId;
       const available = !activated;
@@ -802,6 +845,12 @@
     context.stroke();
     context.restore();
 
+    const vignette = context.createRadialGradient(width * 0.5, height * 0.42, height * 0.14, width * 0.5, height * 0.42, width * 0.76);
+    vignette.addColorStop(0, "rgba(2, 10, 13, 0)");
+    vignette.addColorStop(1, "rgba(2, 10, 13, 0.42)");
+    context.fillStyle = vignette;
+    context.fillRect(0, 0, width, height);
+
     context.save();
     context.font = '8px "DM Mono", monospace';
     context.textAlign = "center";
@@ -811,6 +860,62 @@
     context.fillText(`A · ${biomePair.names[0]}`, width * 0.25, height * 0.23);
     context.fillStyle = `rgba(${eastPalette.sunlight}, 0.86)`;
     context.fillText(`B · ${biomePair.names[1]}`, width * 0.77, height * 0.23);
+    context.restore();
+  }
+
+  function drawPredatorEyes(time) {
+    const eyes = [
+      { x: 0.065, y: 0.46, spacing: 8, color: "#ffc46f", phase: 0.4 },
+      { x: 0.94, y: 0.39, spacing: 10, color: "#8df2d1", phase: 2.3 },
+      { x: 0.65, y: 0.29, spacing: 9, color: "#d0a6ff", phase: 4.7 },
+    ];
+
+    for (const pair of eyes) {
+      const x = pair.x * width;
+      const y = pair.y * height;
+      const shimmer = (Math.sin(time * 0.7 + pair.phase) + 1) * 0.5;
+      const blinking = Math.sin(time * 1.7 + pair.phase) > 0.96;
+      const eyeHeight = blinking ? 0.45 : 1.25 + shimmer * 1.1;
+      context.save();
+      context.globalAlpha = 0.24 + shimmer * 0.3;
+      context.shadowColor = pair.color;
+      context.shadowBlur = 5 + shimmer * 8;
+      for (const side of [-1, 1]) {
+        const eyeX = x + side * pair.spacing;
+        context.fillStyle = "rgba(2, 8, 10, 0.92)";
+        context.beginPath();
+        context.ellipse(eyeX, y, 4.8, eyeHeight + 1.6, 0, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = pair.color;
+        context.beginPath();
+        context.ellipse(eyeX, y, 2.7, eyeHeight, 0, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.restore();
+    }
+  }
+
+  function drawForegroundFoliage(time) {
+    const shades = ["#0b211f", "#102a25", "#15342a"];
+    context.save();
+    for (let index = 0; index < 18; index += 1) {
+      const x = width * (index / 17);
+      const y = height * (index % 2 === 0 ? 0.01 : 0.055);
+      const scale = 0.48 + ((index * 7) % 5) * 0.09;
+      const sway = Math.sin(time * 0.32 + index) * 0.07;
+      const color = shades[index % shades.length];
+      drawLeaf(x, y, scale, index % 2 === 0 ? 1 : -1, color, sway - 0.18);
+      drawLeaf(x + 12 * (index % 2 === 0 ? 1 : -1), y + 9, scale * 0.66, index % 2 === 0 ? -1 : 1, color, sway + 0.24);
+    }
+
+    for (let side = 0; side < 2; side += 1) {
+      const x = side === 0 ? 4 : width - 4;
+      const flip = side === 0 ? 1 : -1;
+      for (let index = 0; index < 5; index += 1) {
+        const y = height * (0.18 + index * 0.16);
+        drawLeaf(x, y, 0.68 + (index % 2) * 0.13, flip, shades[(index + side) % shades.length], Math.sin(time * 0.28 + index) * 0.09);
+      }
+    }
     context.restore();
   }
 
@@ -1004,6 +1109,17 @@
   }
 
   function update(delta) {
+    if (moveTarget?.relayId) {
+      const targetRelay = relays.find((relay) => relay.id === moveTarget.relayId);
+      if (!targetRelay || isRelaySynced(targetRelay)) {
+        moveTarget = null;
+      } else {
+        const targetPosition = getRelayPosition(targetRelay);
+        moveTarget.x = targetPosition.x;
+        moveTarget.y = targetPosition.y;
+      }
+    }
+
     let horizontal = 0;
     let vertical = 0;
     if (keys.has("ArrowLeft") || keys.has("a")) horizontal -= 1;
@@ -1022,7 +1138,7 @@
       const targetY = moveTarget.y - player.y;
       const distance = Math.hypot(targetX, targetY);
       if (distance <= 8) {
-        moveTarget = null;
+        if (!moveTarget.relayId) moveTarget = null;
       } else {
         const targetSpeed = Math.min(player.speed, distance * 3.2);
         horizontal = (targetX / distance) * targetSpeed / player.speed;
@@ -1073,6 +1189,8 @@
     updateRhythmVisuals(timestamp);
     updateTideStatus(elapsed);
     drawJungle(elapsed);
+    drawPredatorEyes(elapsed);
+    drawForegroundFoliage(elapsed);
     drawGlowPlants(elapsed);
     drawRelayNetwork(elapsed);
     for (const shard of shards) drawShard(shard, elapsed);
@@ -1108,7 +1226,10 @@
     const bounds = canvas.getBoundingClientRect();
     const targetX = ((event.clientX - bounds.left) / bounds.width) * width;
     const targetY = ((event.clientY - bounds.top) / bounds.height) * height;
-    const clickedRelay = relays.find((relay) => Math.hypot(relay.x * width - targetX, relay.y * height - targetY) < 27);
+    const clickedRelay = relays.find((relay) => {
+      const position = getRelayPosition(relay);
+      return Math.hypot(position.x - targetX, position.y - targetY) < 27;
+    });
     if (clickedRelay) {
       keys.clear();
       if (isRelaySynced(clickedRelay)) {
@@ -1119,12 +1240,13 @@
       }
 
       targetRelayId = clickedRelay.id;
-      const distance = Math.hypot(player.x - clickedRelay.x * width, player.y - clickedRelay.y * height);
+      const position = getRelayPosition(clickedRelay);
+      const distance = Math.hypot(player.x - position.x, player.y - position.y);
       if (distance <= 42) {
         moveTarget = null;
         attemptRelayActivation(performance.now());
       } else {
-        moveTarget = { x: clickedRelay.x * width, y: clickedRelay.y * height };
+        moveTarget = { relayId: clickedRelay.id, x: position.x, y: position.y };
         setRelayGuidance(`APPROACH ${clickedRelay.id.toUpperCase()} RELAY`);
       }
       return;
