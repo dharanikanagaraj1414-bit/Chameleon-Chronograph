@@ -51,6 +51,7 @@
   let lastFrame = 0;
   let gameState = "menu";
   let selectedLevel = "canopy";
+  let moveTarget = null;
 
   const leafClusters = [
     { x: 0.02, y: 0.36, scale: 1.1, flip: 1 },
@@ -232,6 +233,29 @@
     context.restore();
   }
 
+  function drawMoveTarget(time) {
+    if (!moveTarget) return;
+    const pulse = 8 + Math.sin(time * 6) * 2;
+    context.save();
+    context.globalAlpha = 0.8;
+    context.strokeStyle = "#eaff9b";
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.arc(moveTarget.x, moveTarget.y, pulse, 0, Math.PI * 2);
+    context.stroke();
+    context.globalAlpha = 0.45;
+    context.beginPath();
+    context.arc(moveTarget.x, moveTarget.y, pulse + 5, 0, Math.PI * 2);
+    context.stroke();
+    context.beginPath();
+    context.moveTo(moveTarget.x - 3, moveTarget.y);
+    context.lineTo(moveTarget.x + 3, moveTarget.y);
+    context.moveTo(moveTarget.x, moveTarget.y - 3);
+    context.lineTo(moveTarget.x, moveTarget.y + 3);
+    context.stroke();
+    context.restore();
+  }
+
   function drawChameleon(time) {
     const movement = Math.hypot(player.vx, player.vy);
     const moving = movement > 12;
@@ -369,10 +393,23 @@
     if (keys.has("ArrowDown") || keys.has("s")) vertical += 1;
 
     if (horizontal !== 0 || vertical !== 0) {
+      moveTarget = null;
       const magnitude = Math.hypot(horizontal, vertical);
       horizontal /= magnitude;
       vertical /= magnitude;
       if (horizontal !== 0) player.facing = Math.sign(horizontal);
+    } else if (moveTarget) {
+      const targetX = moveTarget.x - player.x;
+      const targetY = moveTarget.y - player.y;
+      const distance = Math.hypot(targetX, targetY);
+      if (distance <= 8) {
+        moveTarget = null;
+      } else {
+        const targetSpeed = Math.min(player.speed, distance * 3.2);
+        horizontal = (targetX / distance) * targetSpeed / player.speed;
+        vertical = (targetY / distance) * targetSpeed / player.speed;
+        if (Math.abs(horizontal) > 0.01) player.facing = Math.sign(horizontal);
+      }
     }
 
     const easing = 1 - Math.exp(-13 * delta);
@@ -412,6 +449,7 @@
     if (gameState === "playing") update(delta);
     drawJungle(elapsed);
     for (const shard of shards) drawShard(shard, elapsed);
+    drawMoveTarget(elapsed);
     drawChameleon(elapsed);
     drawParticles(delta);
     window.requestAnimationFrame(frame);
@@ -431,6 +469,19 @@
   });
 
   window.addEventListener("blur", () => keys.clear());
+  canvas.addEventListener("pointerdown", (event) => {
+    if (gameState !== "playing" || event.button !== 0) return;
+    const bounds = canvas.getBoundingClientRect();
+    const targetX = ((event.clientX - bounds.left) / bounds.width) * width;
+    const targetY = ((event.clientY - bounds.top) / bounds.height) * height;
+    const clickedShard = shards.find((shard) => Math.hypot(shard.x - targetX, shard.y - targetY) < 25);
+    moveTarget = {
+      x: Math.min(Math.max(clickedShard ? clickedShard.x : targetX, 44), width - 44),
+      y: Math.min(Math.max(clickedShard ? clickedShard.y : targetY, 30), height - 34),
+    };
+    keys.clear();
+  });
+
   document.querySelectorAll("[data-direction]").forEach((button) => {
     const directionKeys = {
       up: "ArrowUp",
@@ -442,6 +493,7 @@
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       button.setPointerCapture(event.pointerId);
+      moveTarget = null;
       keys.add(key);
     });
     const release = () => keys.delete(key);
@@ -462,6 +514,7 @@
     player.y = height * 0.62;
     player.vx = 0;
     player.vy = 0;
+    moveTarget = null;
     shards.length = 0;
     particles.length = 0;
     for (let index = 0; index < 3; index += 1) shards.push(createShard());
@@ -472,6 +525,7 @@
   function showMenu() {
     gameState = "menu";
     keys.clear();
+    moveTarget = null;
     menu.hidden = false;
     document.body.classList.remove("is-playing");
   }

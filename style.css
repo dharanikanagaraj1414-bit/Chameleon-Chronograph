@@ -152,6 +152,10 @@ canvas {
   touch-action: none;
 }
 
+body.is-playing .game-frame canvas {
+  cursor: crosshair;
+}
+
 .canvas-badge {
   position: absolute;
   top: 17px;
